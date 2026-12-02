@@ -49,3 +49,9 @@ Thumbs.db
 # Vercel/Supabase/local tooling
 .vercel
 .supabase
+
+# Project docs & notes
+reviewer.md
+issue.md
+AGENTS.md
+docs/
