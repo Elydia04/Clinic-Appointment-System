@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { UserCircle } from '@phosphor-icons/react'
+import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 import api from '../../api/client'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
 import { toast } from '../../store/useToastStore'
 import { useAuthStore } from '../../store/useAuthStore'
+
+const useSupabase = isSupabaseConfigured()
 
 export default function Profile() {
   const { user, login, token } = useAuthStore()
@@ -14,14 +17,27 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    api.get('/users/me')
-      .then(({ data }) => {
-        setForm({ name: data.name || '', email: data.email || '', phone: data.phone || '' })
-      })
-      .catch(() => {
+    const load = async () => {
+      try {
+        if (useSupabase) {
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('name, email, phone')
+            .eq('id', user.id)
+            .single()
+          if (error) throw error
+          setForm({ name: data.name || '', email: data.email || '', phone: data.phone || '' })
+        } else {
+          const { data } = await api.get('/users/me')
+          setForm({ name: data.name || '', email: data.email || '', phone: data.phone || '' })
+        }
+      } catch {
         setForm({ name: user?.name || '', email: user?.email || '', phone: '' })
-      })
-      .finally(() => setLoading(false))
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
   }, [user])
 
   const onChange = (e) => {
@@ -43,11 +59,19 @@ export default function Profile() {
     if (Object.keys(next).length) return setErrors(next)
     setSaving(true)
     try {
-      const { data } = await api.put('/users/me', form)
-      login({ user: { ...user, name: data.name, email: data.email }, token })
+      if (useSupabase) {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ name: form.name, email: form.email, phone: form.phone })
+          .eq('id', user.id)
+        if (error) throw error
+      } else {
+        await api.put('/users/me', form)
+      }
+      login({ user: { ...user, name: form.name, email: form.email }, token })
       toast.success('Profile updated.')
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Unable to update profile.')
+      toast.error(err.message || err.response?.data?.message || 'Unable to update profile.')
     } finally {
       setSaving(false)
     }
