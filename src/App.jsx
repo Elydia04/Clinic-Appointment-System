@@ -10,10 +10,15 @@ import Login from './pages/public/Login'
 import Register from './pages/public/Register'
 import NotFound from './pages/public/NotFound'
 import Home from './pages/patient/Home'
-import PlaceholderPage from './pages/patient/PlaceholderPage'
+import Doctors from './pages/patient/Doctors'
+import DoctorProfile from './pages/patient/DoctorProfile'
+import Book from './pages/patient/Book'
+import MyAppointments from './pages/patient/MyAppointments'
+import Profile from './pages/patient/Profile'
 import Dashboard from './pages/admin/Dashboard'
 import ManageDoctors from './pages/admin/ManageDoctors'
 import ManageSchedule from './pages/admin/ManageSchedule'
+import Requests from './pages/admin/Requests'
 
 const patientNav = [
   { to: '/home', label: 'Home', end: true },
@@ -53,11 +58,11 @@ export default function App() {
           <Route element={<RoleRoute allowedRoles={['patient']} redirectTo="/admin" />}>
             <Route element={<AppShell navItems={patientNav} title="Patient Portal" />}>
               <Route path="/home" element={<Home />} />
-              <Route path="/doctors" element={<PlaceholderPage title="Doctors" description="Browse doctors and view their profiles and availability." />} />
-              <Route path="/doctors/:id" element={<PlaceholderPage title="Doctor Profile" description="Doctor details and available slots will appear here." />} />
-              <Route path="/book/:doctorId" element={<PlaceholderPage title="Book Appointment" description="Select a slot, add a reason, and confirm your booking." />} />
-              <Route path="/appointments" element={<PlaceholderPage title="My Appointments" description="Upcoming and past appointments with status and cancellation." />} />
-              <Route path="/profile" element={<PlaceholderPage title="My Profile" description="View and update your personal information." />} />
+              <Route path="/doctors" element={<Doctors />} />
+              <Route path="/doctors/:id" element={<DoctorProfile />} />
+              <Route path="/book/:doctorId" element={<Book />} />
+              <Route path="/appointments" element={<MyAppointments />} />
+              <Route path="/profile" element={<Profile />} />
               <Route path="/" element={<Navigate to="/home" replace />} />
             </Route>
           </Route>
@@ -67,7 +72,7 @@ export default function App() {
               <Route path="/admin" element={<Dashboard />} />
               <Route path="/admin/doctors" element={<ManageDoctors />} />
               <Route path="/admin/schedule" element={<ManageSchedule />} />
-              <Route path="/admin/requests" element={<PlaceholderPage title="Appointment Requests" description="Review pending appointments and approve or reject them." />} />
+              <Route path="/admin/requests" element={<Requests />} />
             </Route>
           </Route>
         </Route>
