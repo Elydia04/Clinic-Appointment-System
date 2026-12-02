@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../../api/client'
 import { isMockEnabled } from '../../api/mock'
+import { isSupabaseConfigured, signUp, signOut } from '../../lib/supabase'
 import AuthLayout from '../../components/AuthLayout'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
+import { toast } from '../../store/useToastStore'
 
 const mockEnabled = isMockEnabled()
+const useSupabase = isSupabaseConfigured()
 
 export default function Register() {
   const navigate = useNavigate()
@@ -40,12 +43,28 @@ export default function Register() {
 
     setLoading(true)
     try {
-      await api.post('/auth/register', form)
-      navigate('/login', { replace: true, state: { registered: true } })
+      if (useSupabase) {
+        useAuthStore.getState().suppressNextAuthChange()
+        const { error } = await signUp({
+          email: form.email,
+          password: form.password,
+          name: form.name,
+          role: 'patient',
+        })
+        if (error) throw error
+        // Sign out so user must manually log in (not auto-login after signup)
+        await signOut()
+        toast.success('Account created! Please sign in.')
+        navigate('/login', { replace: true, state: { registered: true } })
+      } else {
+        await api.post('/auth/register', form)
+        navigate('/login', { replace: true, state: { registered: true } })
+      }
     } catch (err) {
       const msg =
         err.response?.data?.message ||
-        err.response?.data?.error ||
+        err.message ||
+        err.error_description ||
         'Unable to create account. Please try again.'
       setServerError(msg)
     } finally {

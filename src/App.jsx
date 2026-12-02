@@ -12,6 +12,8 @@ import NotFound from './pages/public/NotFound'
 import Home from './pages/patient/Home'
 import PlaceholderPage from './pages/patient/PlaceholderPage'
 import Dashboard from './pages/admin/Dashboard'
+import ManageDoctors from './pages/admin/ManageDoctors'
+import ManageSchedule from './pages/admin/ManageSchedule'
 
 const patientNav = [
   { to: '/home', label: 'Home', end: true },
@@ -63,8 +65,8 @@ export default function App() {
           <Route element={<RoleRoute allowedRoles={['admin', 'staff']} redirectTo="/home" />}>
             <Route element={<AppShell navItems={adminNav} title="Admin Portal" />}>
               <Route path="/admin" element={<Dashboard />} />
-              <Route path="/admin/doctors" element={<PlaceholderPage title="Manage Doctors" description="Add, edit, or remove doctors." />} />
-              <Route path="/admin/schedule" element={<PlaceholderPage title="Manage Availability" description="Set and update doctor schedules and slots." />} />
+              <Route path="/admin/doctors" element={<ManageDoctors />} />
+              <Route path="/admin/schedule" element={<ManageSchedule />} />
               <Route path="/admin/requests" element={<PlaceholderPage title="Appointment Requests" description="Review pending appointments and approve or reject them." />} />
             </Route>
           </Route>

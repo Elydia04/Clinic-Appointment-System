@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import api from '../../api/client'
 import { isMockEnabled } from '../../api/mock'
+import { isSupabaseConfigured, signIn } from '../../lib/supabase'
 import AuthLayout from '../../components/AuthLayout'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
 import { useAuthStore } from '../../store/useAuthStore'
 
 const mockEnabled = isMockEnabled()
+const useSupabase = isSupabaseConfigured()
 
 export default function Login() {
   const navigate = useNavigate()
@@ -40,17 +42,30 @@ export default function Login() {
 
     setLoading(true)
     try {
-      const { data } = await api.post('/auth/login', form)
-      login({ user: data.user, token: data.token })
-      const role = data.user?.role
-      navigate(role === 'admin' || role === 'staff' ? '/admin' : '/home', {
-        replace: true,
-      })
+      let user, token, role
+      if (useSupabase) {
+        const { data, error } = await signIn({ email: form.email, password: form.password })
+        if (error) throw error
+        user = data.user
+        token = user.id
+        role = user.user_metadata?.role || 'patient'
+      } else {
+        const { data } = await api.post('/auth/login', form)
+        user = data.user
+        token = data.token
+        role = data.user?.role
+      }
+      login({ user, token })
+      navigate(role === 'admin' || role === 'staff' ? '/admin' : '/home', { replace: true })
     } catch (err) {
-      const msg =
+      let msg =
         err.response?.data?.message ||
-        err.response?.data?.error ||
+        err.message ||
+        err.error_description ||
         'Unable to sign in. Please check your credentials.'
+      if (msg.includes('Email not confirmed') || msg.includes('email_not_confirmed')) {
+        msg = 'Please confirm your email first. Check your inbox for the confirmation link.'
+      }
       setServerError(msg)
     } finally {
       setLoading(false)
@@ -73,7 +88,7 @@ export default function Login() {
     >
       {mockEnabled && (
         <div className="mb-5 rounded-2xl border border-clinic-200 bg-clinic-50/80 px-4 py-3 text-xs text-clinic-900">
-          <p className="font-semibold text-clinic-800">Test accounts</p>
+          <p className="font-semibold text-clinic-800">Test accounts (mock mode)</p>
           <div className="mt-2 space-y-1 font-mono text-[11px] text-clinic-800">
             <p>patient@clinic.test / ClinicTest!2026</p>
             <p>admin@clinic.test / ClinicTest!2026</p>

@@ -1,17 +1,23 @@
 import axios from 'axios'
 import { useAuthStore } from '../store/useAuthStore'
 import { isMockEnabled, mockRequest } from './mock'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 const useMock = isMockEnabled()
+const useSupabase = isSupabaseConfigured()
 
+// For Supabase mode, we don't need a base REST API - we'll call Supabase directly
+// Keep axios for potential custom backend later, but no default baseURL when using Supabase
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: useSupabase ? undefined : (import.meta.env.VITE_API_URL || '/api'),
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
 api.interceptors.request.use((config) => {
+  // Skip auth header for mock (handled by mock adapter)
+  if (useMock) return config
   const token = useAuthStore.getState().token
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -39,4 +45,5 @@ api.interceptors.response.use(
   },
 )
 
+export { supabase, useSupabase, useMock }
 export default api

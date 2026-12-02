@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
+import { isSupabaseConfigured, signOut } from '../lib/supabase'
 import Modal from './Modal'
 
 const iconMap = {
@@ -175,8 +176,12 @@ export default function AppShell({ navItems, title }) {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const useSupabase = isSupabaseConfigured()
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (useSupabase) {
+      await signOut()
+    }
     logout()
     navigate('/login', { replace: true })
   }

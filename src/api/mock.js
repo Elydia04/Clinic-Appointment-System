@@ -18,9 +18,12 @@ const SEED_USERS = [
 ]
 
 const SEED_DOCTORS = [
-  { id: 1, name: 'Dr. Maya Santos', specialty: 'General Medicine', bio: 'Primary care, preventive checkups, and chronic condition management.' },
-  { id: 2, name: 'Dr. Liam Chen', specialty: 'Pediatrics', bio: 'Child wellness, immunizations, and developmental care.' },
-  { id: 3, name: 'Dr. Aisha Patel', specialty: 'Dermatology', bio: 'Skin health, acne treatment, and minor dermatologic procedures.' },
+  { id: 1, name: 'Dr. Maya Santos', specialty: 'General Medicine', bio: 'Primary care, preventive checkups, and chronic condition management.', avatarUrl: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=256&h=256&q=80' },
+  { id: 2, name: 'Dr. Liam Chen', specialty: 'Pediatrics', bio: 'Child wellness, immunizations, and developmental care.', avatarUrl: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=256&h=256&q=80' },
+  { id: 3, name: 'Dr. Aisha Patel', specialty: 'Dermatology', bio: 'Skin health, acne treatment, and minor dermatologic procedures.', avatarUrl: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=256&h=256&q=80' },
+  { id: 4, name: 'Dr. Noah Kim', specialty: 'Dentistry', bio: 'Dental exams, cleanings, fillings, and preventive oral care.', avatarUrl: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=256&h=256&q=80' },
+  { id: 5, name: 'Dr. Sofia Reyes', specialty: 'Cardiology', bio: 'Heart health, blood pressure management, and cardiovascular screenings.', avatarUrl: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=256&h=256&q=80' },
+  { id: 6, name: 'Dr. James Okafor', specialty: 'Orthopedics', bio: 'Bone, joint, and sports injury care with recovery-focused treatment plans.', avatarUrl: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=256&h=256&q=80' },
 ]
 
 const today = new Date()
@@ -39,6 +42,12 @@ const SEED_SLOTS = [
   { id: 5, doctorId: 2, startsAt: day(3, 9), endsAt: day(3, 9, 30) },
   { id: 6, doctorId: 3, startsAt: day(2, 13), endsAt: day(2, 13, 30) },
   { id: 7, doctorId: 3, startsAt: day(4, 15), endsAt: day(4, 15, 30) },
+  { id: 8, doctorId: 4, startsAt: day(1, 13), endsAt: day(1, 13, 30) },
+  { id: 9, doctorId: 4, startsAt: day(3, 10), endsAt: day(3, 10, 30) },
+  { id: 10, doctorId: 5, startsAt: day(2, 9), endsAt: day(2, 9, 30) },
+  { id: 11, doctorId: 5, startsAt: day(4, 11), endsAt: day(4, 11, 30) },
+  { id: 12, doctorId: 6, startsAt: day(1, 15), endsAt: day(1, 15, 30) },
+  { id: 13, doctorId: 6, startsAt: day(5, 9), endsAt: day(5, 9, 30) },
 ]
 
 const SEED_APPTS = []
@@ -89,7 +98,19 @@ function loadUsers() {
   return users
 }
 function saveUsers(users) { write(USERS_KEY, users) }
-function loadDoctors() { return read(DOCTORS_KEY, SEED_DOCTORS) }
+function loadDoctors() {
+  const doctors = read(DOCTORS_KEY, SEED_DOCTORS)
+  let changed = false
+  for (const seed of SEED_DOCTORS) {
+    const idx = doctors.findIndex((d) => Number(d.id) === Number(seed.id))
+    if (idx !== -1 && !doctors[idx].avatarUrl && seed.avatarUrl) {
+      doctors[idx] = { ...doctors[idx], avatarUrl: seed.avatarUrl }
+      changed = true
+    }
+  }
+  if (changed) write(DOCTORS_KEY, doctors)
+  return doctors
+}
 function saveDoctors(v) { write(DOCTORS_KEY, v) }
 function loadSlots() { return read(SLOTS_KEY, SEED_SLOTS) }
 function saveSlots(v) { write(SLOTS_KEY, v) }
@@ -225,7 +246,7 @@ export async function mockRequest(config) {
     const specialty = String(body.specialty || '').trim()
     if (!name) throw err(422, 'Name is required.')
     if (!specialty) throw err(422, 'Specialty is required.')
-    const doc = { id: nextId(doctors), name, specialty, bio: String(body.bio || '').trim() }
+    const doc = { id: nextId(doctors), name, specialty, bio: String(body.bio || '').trim(), avatarUrl: String(body.avatarUrl || '').trim() }
     doctors.push(doc)
     saveDoctors(doctors)
     return { data: doc }
@@ -239,7 +260,7 @@ export async function mockRequest(config) {
     const specialty = String(body.specialty ?? doctors[idx].specialty).trim()
     if (!name) throw err(422, 'Name is required.')
     if (!specialty) throw err(422, 'Specialty is required.')
-    doctors[idx] = { ...doctors[idx], name, specialty, bio: String(body.bio ?? doctors[idx].bio).trim() }
+    doctors[idx] = { ...doctors[idx], name, specialty, bio: String(body.bio ?? doctors[idx].bio).trim(), avatarUrl: String(body.avatarUrl ?? doctors[idx].avatarUrl ?? '').trim() }
     saveDoctors(doctors)
     return { data: doctors[idx] }
   }
