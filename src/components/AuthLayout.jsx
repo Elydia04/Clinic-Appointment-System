@@ -84,8 +84,8 @@ export default function AuthLayout({
               {highlights.map(({ icon: Icon, title, description }, i) => (
                 <div
                   key={title}
-                  className={`animate-fade-up animate-float-slow rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-md transition hover:scale-[1.02] hover:border-white/20 hover:bg-white/15`}
-                  style={{ animationDelay: `${(i + 4) * 80}ms`, '--float-delay': `${i * 1.5}s` }}
+                  className="animate-fade-up rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-md transition hover:scale-[1.02] hover:border-white/20 hover:bg-white/15"
+                  style={{ animationDelay: `${(i + 4) * 80}ms` }}
                 >
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-clinic-100">
                     <Icon size={20} weight="duotone" />
