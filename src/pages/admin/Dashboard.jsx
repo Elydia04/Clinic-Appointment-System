@@ -6,7 +6,9 @@ import {
   Stethoscope,
   WarningCircle,
 } from '@phosphor-icons/react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useAppointmentStore } from '../../store/useAppointmentStore'
 
 const actions = [
   {
@@ -36,6 +38,12 @@ const actions = [
 ]
 
 export default function Dashboard() {
+  const { pendingRequests, fetchPendingRequests } = useAppointmentStore()
+
+  useEffect(() => { fetchPendingRequests().catch(() => {}) }, [fetchPendingRequests])
+
+  const pendingCount = pendingRequests.length
+
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8 animate-fade-up">
@@ -51,13 +59,15 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-clinic-100 bg-clinic-50/70 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-clinic-700">Today&apos;s focus</p>
-              <p className="mt-2 text-sm font-medium text-text">Review pending appointment requests</p>
+            <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Pending</p>
+              <p className="mt-2 text-3xl font-bold text-amber-700">{pendingCount}</p>
+              <p className="mt-1 text-xs text-amber-600">appointment {pendingCount === 1 ? 'request' : 'requests'} waiting</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">System status</p>
-              <p className="mt-2 text-sm font-medium text-text">Mock data mode active</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">System</p>
+              <p className="mt-2 text-sm font-medium text-text">Supabase connected</p>
+              <p className="mt-1 text-xs text-text-muted">Live data mode</p>
             </div>
           </div>
         </div>
@@ -74,9 +84,16 @@ export default function Dashboard() {
               <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${color}`}>
                 <Icon size={22} weight="duotone" />
               </div>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                {stat}
-              </span>
+              {to === '/admin/requests' && pendingCount > 0 && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
+                  {pendingCount} pending
+                </span>
+              )}
+              {to !== '/admin/requests' && (
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                  {stat}
+                </span>
+              )}
             </div>
             <h3 className="mt-4 text-base font-semibold text-text group-hover:text-clinic-800">{title}</h3>
             <p className="mt-2 text-sm leading-6 text-text-muted">{description}</p>
@@ -95,7 +112,7 @@ export default function Dashboard() {
             </div>
             <div>
               <p className="text-sm font-semibold text-text">Pending approvals</p>
-              <p className="text-xs text-text-muted">Requests waiting for action</p>
+              <p className="text-xs text-text-muted">{pendingCount} request{pendingCount !== 1 ? 's' : ''} waiting</p>
             </div>
           </div>
           <p className="mt-4 text-sm leading-6 text-text-muted">

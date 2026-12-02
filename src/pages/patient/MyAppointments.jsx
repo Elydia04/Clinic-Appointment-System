@@ -45,6 +45,12 @@ export default function MyAppointments() {
     return true
   }
 
+  // Treat approved past appointments as COMPLETED for display purposes
+  const displayStatus = (appt) => {
+    if (appt.status === 'APPROVED' && appt.startsAt && new Date(appt.startsAt) < new Date()) return 'COMPLETED'
+    return appt.status
+  }
+
   return (
     <div className="space-y-6 animate-fade-up">
       <div>
@@ -88,7 +94,7 @@ export default function MyAppointments() {
                       <p className="text-xs text-text-muted">{appt.doctorSpecialty}</p>
                     )}
                     <div className="mt-2 flex flex-wrap items-center gap-3">
-                      <StatusBadge status={appt.status} />
+                      <StatusBadge status={displayStatus(appt)} />
                       {appt.startsAt && (
                         <span className="text-xs text-text-muted">
                           {formatDate(appt.startsAt)} · {formatTime(appt.startsAt)}
