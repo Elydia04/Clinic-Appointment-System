@@ -431,6 +431,10 @@ export async function mockRequest(config) {
 
 export function isMockEnabled() {
   const v = import.meta.env.VITE_USE_MOCK_API
-  if (v === 'false') return false
-  return v === 'true' || !import.meta.env.VITE_API_URL
+  // Vite may replace the env var with a boolean (false) or keep it as a string ('false').
+  // Handle both to avoid mock mode activating when Supabase is configured.
+  if (v === false || v === 'false') return false
+  if (v === true || v === 'true') return true
+  // No explicit setting — only use mock if there's also no Supabase configured.
+  return !import.meta.env.VITE_SUPABASE_URL
 }
