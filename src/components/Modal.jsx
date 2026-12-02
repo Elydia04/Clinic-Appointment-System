@@ -1,0 +1,69 @@
+import { X } from '@phosphor-icons/react'
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
+
+const sizes = {
+  sm: 'max-w-sm',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+}
+
+export default function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  size = 'md',
+  closeOnBackdrop = true,
+}) {
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prev
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, onClose])
+
+  if (!open) return null
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm animate-fade-in"
+      onClick={closeOnBackdrop ? onClose : undefined}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div
+        className={`w-full ${sizes[size] || sizes.md} rounded-2xl border border-border bg-white shadow-[0_30px_80px_rgba(15,23,42,0.2)] animate-scale-in`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+          <h2 className="text-lg font-semibold text-text">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-text-muted transition hover:bg-slate-100 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-clinic-500"
+            aria-label="Close dialog"
+          >
+            <X size={18} weight="bold" />
+          </button>
+        </div>
+        <div className="px-5 py-5 sm:px-6">{children}</div>
+        {footer && (
+          <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4 sm:px-6">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}

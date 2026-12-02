@@ -10,9 +10,9 @@ import {
   Users,
 } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
+import Modal from './Modal'
 
 const iconMap = {
   Home: House,
@@ -39,9 +39,13 @@ function UserMenu({ user, onLogout }) {
     .map((p) => p[0]?.toUpperCase())
     .join('')
 
+  const prevPathRef = useRef(location.pathname)
   useEffect(() => {
-    setOpen(false)
-    setShowLogoutConfirm(false)
+    if (prevPathRef.current !== location.pathname) {
+      prevPathRef.current = location.pathname
+      setOpen(false)
+      setShowLogoutConfirm(false)
+    }
   }, [location.pathname])
 
   useEffect(() => {
@@ -131,42 +135,38 @@ function UserMenu({ user, onLogout }) {
         )}
       </div>
 
-      {showLogoutConfirm &&
-        createPortal(
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm animate-fade-in" onClick={() => setShowLogoutConfirm(false)}>
-            <div
-              className="w-full max-w-sm rounded-2xl border border-border bg-white p-6 shadow-[0_30px_80px_rgba(15,23,42,0.2)] animate-scale-in"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="logout-title"
-              onClick={(e) => e.stopPropagation()}
+      <Modal
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        title="Log out?"
+        size="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowLogoutConfirm(false)}
+              className="rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-medium text-text transition hover:bg-slate-100"
             >
-              <h2 id="logout-title" className="text-lg font-semibold text-text">Log out?</h2>
-              <p className="mt-2 text-sm leading-6 text-text-muted">You’ll need to sign in again to access your account.</p>
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowLogoutConfirm(false)}
-                  className="rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-medium text-text transition hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowLogoutConfirm(false)
-                    setOpen(false)
-                    onLogout()
-                  }}
-                  className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700"
-                >
-                  Log out
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowLogoutConfirm(false)
+                setOpen(false)
+                onLogout()
+              }}
+              className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700"
+            >
+              Log out
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm leading-6 text-text-muted">
+          You’ll need to sign in again to access your account.
+        </p>
+      </Modal>
     </>
   )
 }
@@ -185,13 +185,6 @@ export default function AppShell({ navItems, title }) {
     navItems.find((item) =>
       item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
     ) || navItems[0]
-
-  const initials = (user?.name || 'User')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('')
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(20,184,166,0.08),_transparent_32%),linear-gradient(to_bottom,_#f8fafc,_#f1f5f9)] text-text">
