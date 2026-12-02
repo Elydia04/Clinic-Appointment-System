@@ -2,7 +2,7 @@
 
 Web app where patients browse doctors and book appointments, and admin/staff manage doctors, availability, and approve or reject bookings. Auth and data are handled by Supabase.
 
-See `AGENTS.md` and `docs/clinic-appointment-flowchart.md` for the full specification.
+Auth, data and all server-side rules live in Supabase; `supabase/schema.sql` is the source of truth for the database.
 
 ## Getting started
 
