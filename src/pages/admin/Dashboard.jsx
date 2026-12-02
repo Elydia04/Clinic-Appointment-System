@@ -73,7 +73,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {actions.map(({ to, title, description, icon: Icon, stat, color }, i) => (
           <Link
             key={to}

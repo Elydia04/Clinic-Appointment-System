@@ -42,7 +42,7 @@ export default function Modal({
       aria-label={title}
     >
       <div
-        className={`w-full ${sizes[size] || sizes.md} rounded-2xl border border-border bg-white shadow-[0_30px_80px_rgba(15,23,42,0.2)] animate-scale-in`}
+        className={`flex max-h-[calc(100dvh-2rem)] w-full flex-col ${sizes[size] || sizes.md} rounded-2xl border border-border bg-white shadow-[0_30px_80px_rgba(15,23,42,0.2)] animate-scale-in`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
@@ -56,9 +56,9 @@ export default function Modal({
             <X size={18} weight="bold" />
           </button>
         </div>
-        <div className="px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-4 sm:px-6">
             {footer}
           </div>
         )}

@@ -7,7 +7,7 @@ export default function PublicOnlyRoute() {
 
   if (!hasHydrated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted">
+      <div className="flex min-h-dvh items-center justify-center bg-surface-muted">
         <Loader label="Please Wait" />
       </div>
     )

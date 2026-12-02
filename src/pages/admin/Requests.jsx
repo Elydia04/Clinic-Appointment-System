@@ -5,6 +5,7 @@ import FormField from '../../components/FormField'
 import Loader from '../../components/Loader'
 import Modal from '../../components/Modal'
 import StatusBadge from '../../components/StatusBadge'
+import { displayStatus } from '../../lib/appointmentStatus'
 import { toast } from '../../store/useToastStore'
 import { useAppointmentStore } from '../../store/useAppointmentStore'
 
@@ -60,9 +61,9 @@ export default function Requests() {
   }
 
   const allAppts = adminAppointments.length > 0 ? adminAppointments : pendingRequests
-  const displayed = filter === 'ALL' ? allAppts : allAppts.filter((a) => a.status === filter)
+  const displayed = filter === 'ALL' ? allAppts : allAppts.filter((a) => displayStatus(a) === filter)
 
-  const tabs = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'ALL']
+  const tabs = ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED', 'CANCELLED', 'ALL']
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -123,9 +124,9 @@ export default function Requests() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-base font-semibold text-text">{appt.patientName || 'Patient'}</p>
-                    <StatusBadge status={appt.status} />
+                    <StatusBadge status={displayStatus(appt)} />
                   </div>
-                  <p className="text-sm text-text-muted">{appt.patientEmail}</p>
+                  <p className="break-words text-sm text-text-muted">{appt.patientEmail}</p>
                   <p className="text-sm text-text-muted">
                     <span className="font-medium text-text">{appt.doctorName}</span>
                     {appt.doctorSpecialty ? ` · ${appt.doctorSpecialty}` : ''}

@@ -7,7 +7,7 @@ export default function NotFound() {
   const home = token ? (user?.role === 'admin' || user?.role === 'staff' ? '/admin' : '/home') : '/login'
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-surface-muted px-4">
       <div className="max-w-md text-center">
         <p className="text-sm font-semibold text-clinic-700">404</p>
         <h1 className="mt-2 text-3xl font-semibold text-text">Page not found</h1>

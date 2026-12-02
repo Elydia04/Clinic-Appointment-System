@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import api from '../api/client'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { normalizeDbError, slotTakenError } from '../lib/dbErrors'
 import { useAuthStore } from './useAuthStore'
 
 const useSupabase = isSupabaseConfigured()
@@ -31,6 +32,7 @@ export const useAppointmentStore = create((set) => ({
   adminAppointments: [],
   loading: false,
   error: null,
+  requestsLoaded: false,
 
   clearError: () => set({ error: null }),
 
@@ -39,6 +41,8 @@ export const useAppointmentStore = create((set) => ({
     try {
       if (useSupabase) {
         const user = useAuthStore.getState().user
+        // Persist APPROVED -> COMPLETED for visits whose date has passed.
+        await supabase.rpc('mark_completed_appointments')
         const { data, error } = await supabase
           .from('appointments')
           .select(`*, doctors(name, specialty), availability_slots(starts_at, ends_at)`)
@@ -63,6 +67,7 @@ export const useAppointmentStore = create((set) => ({
     set({ loading: true, error: null })
     try {
       if (useSupabase) {
+        await supabase.rpc('mark_completed_appointments')
         const { data, error } = await supabase
           .from('appointments')
           .select(`*, doctors(name, specialty), profiles(name, email), availability_slots(starts_at, ends_at)`)
@@ -70,12 +75,12 @@ export const useAppointmentStore = create((set) => ({
         if (error) throw error
         const all = data.map(mapAppt)
         const pending = all.filter((a) => a.status === 'PENDING')
-        set({ adminAppointments: all, pendingRequests: pending, loading: false })
+        set({ adminAppointments: all, pendingRequests: pending, loading: false, requestsLoaded: true })
         return pending
       }
       const { data } = await api.get('/admin/appointments', { params: { status: 'PENDING' } })
       const list = Array.isArray(data) ? data : []
-      set({ pendingRequests: list, adminAppointments: list, loading: false })
+      set({ pendingRequests: list, adminAppointments: list, loading: false, requestsLoaded: true })
       return list
     } catch (error) {
       const message = error.message || 'Failed to load requests.'
@@ -95,9 +100,7 @@ export const useAppointmentStore = create((set) => ({
         .in('status', ['PENDING', 'APPROVED'])
         .limit(1)
       if (held && held.length > 0) {
-        const err = new Error('This slot is no longer available.')
-        err.response = { status: 409, data: { message: err.message } }
-        throw err
+        throw slotTakenError()
       }
       const { data, error } = await supabase
         .from('appointments')
@@ -111,7 +114,7 @@ export const useAppointmentStore = create((set) => ({
         })
         .select(`*, doctors(name, specialty), availability_slots(starts_at, ends_at)`)
         .single()
-      if (error) throw error
+      if (error) throw normalizeDbError(error)
       const mapped = mapAppt(data)
       set((s) => ({ myAppointments: [mapped, ...s.myAppointments] }))
       return mapped
@@ -179,7 +182,7 @@ export const useAppointmentStore = create((set) => ({
         .eq('id', id)
         .select(`*, doctors(name, specialty), profiles(name, email), availability_slots(starts_at, ends_at)`)
         .single()
-      if (error) throw error
+      if (error) throw normalizeDbError(error)
       const mapped = mapAppt(data)
       set((s) => ({
         pendingRequests: s.pendingRequests.filter((a) => Number(a.id) !== Number(id)),

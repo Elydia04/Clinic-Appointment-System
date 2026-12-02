@@ -65,6 +65,12 @@ export default function Profile() {
           .update({ name: form.name, email: form.email, phone: form.phone })
           .eq('id', user.id)
         if (error) throw error
+        // Keep Supabase Auth metadata in sync so the name survives a reload
+        // (the signed-in user is rebuilt from metadata on session restore).
+        const { error: authError } = await supabase.auth.updateUser({
+          data: { name: form.name },
+        })
+        if (authError) throw authError
       } else {
         await api.put('/users/me', form)
       }

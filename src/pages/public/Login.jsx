@@ -49,7 +49,7 @@ export default function Login() {
         role,
       }
 
-      login({ user, token: rawUser.id })
+      login({ user, token: data.session?.access_token ?? null })
       navigate(role === 'admin' || role === 'staff' ? '/admin' : '/home', { replace: true })
     } catch (err) {
       let msg = err.message || err.error_description || 'Unable to sign in. Please check your credentials.'

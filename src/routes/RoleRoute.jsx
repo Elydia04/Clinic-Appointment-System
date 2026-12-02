@@ -11,7 +11,7 @@ export default function RoleRoute({ allowedRoles, redirectTo = '/home' }) {
   // and patients get bounced to /admin incorrectly.
   if (!hasHydrated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted">
+      <div className="flex min-h-dvh items-center justify-center bg-surface-muted">
         <Loader label="Please Wait" />
       </div>
     )

@@ -4,6 +4,7 @@ import Button from '../../components/Button'
 import Loader from '../../components/Loader'
 import Modal from '../../components/Modal'
 import StatusBadge from '../../components/StatusBadge'
+import { displayStatus } from '../../lib/appointmentStatus'
 import { toast } from '../../store/useToastStore'
 import { useAppointmentStore } from '../../store/useAppointmentStore'
 
@@ -43,12 +44,6 @@ export default function MyAppointments() {
     if (!CANCELLABLE.includes(appt.status)) return false
     if (appt.startsAt && new Date(appt.startsAt) < new Date()) return false
     return true
-  }
-
-  // Treat approved past appointments as COMPLETED for display purposes
-  const displayStatus = (appt) => {
-    if (appt.status === 'APPROVED' && appt.startsAt && new Date(appt.startsAt) < new Date()) return 'COMPLETED'
-    return appt.status
   }
 
   return (

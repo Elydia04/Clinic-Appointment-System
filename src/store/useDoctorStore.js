@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import api from '../api/client'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { normalizeDbError } from '../lib/dbErrors'
 
 const useSupabase = isSupabaseConfigured()
 
@@ -25,12 +26,34 @@ function mapSlot(s) {
   }
 }
 
-export const useDoctorStore = create((set) => ({
+function findOverlap(slots, doctorId, startsAt, endsAt, ignoreId = null) {
+  const start = new Date(startsAt).getTime()
+  const end = new Date(endsAt).getTime()
+  return slots.some((slot) => {
+    if (Number(slot.doctorId) !== Number(doctorId)) return false
+    if (ignoreId != null && Number(slot.id) === Number(ignoreId)) return false
+    const slotStart = new Date(slot.startsAt).getTime()
+    const slotEnd = new Date(slot.endsAt).getTime()
+    return start < slotEnd && end > slotStart
+  })
+}
+
+function overlapError() {
+  const err = new Error('This slot overlaps an existing slot for this doctor.')
+  err.response = {
+    status: 422,
+    data: { message: err.message },
+  }
+  return err
+}
+
+export const useDoctorStore = create((set, get) => ({
   doctors: [],
   selectedDoctor: null,
   availability: [],
   loading: false,
   error: null,
+  availabilityError: null,
 
   clearError: () => set({ error: null }),
 
@@ -74,7 +97,7 @@ export const useDoctorStore = create((set) => ({
   },
 
   fetchAvailability: async (doctorId) => {
-    set({ loading: true, error: null })
+    set({ loading: true, availabilityError: null })
     try {
       if (useSupabase) {
         // Get slots for this doctor
@@ -106,7 +129,7 @@ export const useDoctorStore = create((set) => ({
       return data
     } catch (error) {
       const message = error.message || 'Failed to load availability.'
-      set({ error: message, loading: false })
+      set({ availabilityError: message, loading: false })
       throw error
     }
   },
@@ -167,7 +190,7 @@ export const useDoctorStore = create((set) => ({
         throw err
       }
       const { error } = await supabase.from('doctors').delete().eq('id', id)
-      if (error) throw error
+      if (error) throw normalizeDbError(error)
       set((s) => ({
         doctors: s.doctors.filter((d) => Number(d.id) !== Number(id)),
         selectedDoctor: Number(s.selectedDoctor?.id) === Number(id) ? null : s.selectedDoctor,
@@ -183,12 +206,15 @@ export const useDoctorStore = create((set) => ({
 
   createSlot: async (doctorId, payload) => {
     if (useSupabase) {
+      if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt)) {
+        throw overlapError()
+      }
       const { data, error } = await supabase
         .from('availability_slots')
         .insert({ doctor_id: doctorId, starts_at: payload.startsAt, ends_at: payload.endsAt })
         .select()
         .single()
-      if (error) throw error
+      if (error) throw normalizeDbError(error)
       const mapped = { ...mapSlot(data), isBooked: false }
       set((s) => ({ availability: [...s.availability, mapped].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)) }))
       return mapped
@@ -200,13 +226,16 @@ export const useDoctorStore = create((set) => ({
 
   updateSlot: async (doctorId, slotId, payload) => {
     if (useSupabase) {
+      if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt, slotId)) {
+        throw overlapError()
+      }
       const { data, error } = await supabase
         .from('availability_slots')
         .update({ starts_at: payload.startsAt, ends_at: payload.endsAt })
         .eq('id', slotId)
         .select()
         .single()
-      if (error) throw error
+      if (error) throw normalizeDbError(error)
       const mapped = mapSlot(data)
       set((s) => ({ availability: s.availability.map((slot) => (Number(slot.id) === Number(slotId) ? { ...mapped, isBooked: slot.isBooked } : slot)) }))
       return mapped
@@ -219,7 +248,7 @@ export const useDoctorStore = create((set) => ({
   deleteSlot: async (doctorId, slotId) => {
     if (useSupabase) {
       const { error } = await supabase.from('availability_slots').delete().eq('id', slotId)
-      if (error) throw error
+      if (error) throw normalizeDbError(error)
       set((s) => ({ availability: s.availability.filter((slot) => Number(slot.id) !== Number(slotId)) }))
       return
     }

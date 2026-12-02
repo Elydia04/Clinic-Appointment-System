@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { supabase, getSession } from '../lib/supabase'
+import { supabase, getSession, isSupabaseConfigured } from '../lib/supabase'
 
 function mapUser(u) {
   if (!u) return null
@@ -12,18 +12,56 @@ function mapUser(u) {
   }
 }
 
+// The profiles row is the source of truth for name and role; auth metadata is
+// only a fallback. This keeps the signed-in user from reverting on reload.
+async function buildUser(authUser) {
+  const base = mapUser(authUser)
+  if (!base) return null
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('name, email, role')
+      .eq('id', base.id)
+      .maybeSingle()
+    if (error || !data) return base
+    return {
+      ...base,
+      name: data.name || base.name,
+      email: data.email || base.email,
+      role: data.role || base.role,
+    }
+  } catch {
+    return base
+  }
+}
+
+async function applySession(session) {
+  const authUser = session?.user
+  const user = await buildUser(authUser)
+  useAuthStore.setState({
+    user,
+    token: authUser ? session.access_token ?? null : null,
+  })
+}
+
 async function initAuth() {
-  const { user } = await getSession()
-  if (user) {
-    useAuthStore.setState({ user: mapUser(user), token: user.id, hasHydrated: true })
-  } else {
+  if (!isSupabaseConfigured()) {
     useAuthStore.setState({ hasHydrated: true })
+    return
   }
 
-  supabase.auth.onAuthStateChange((_event, session) => {
-    const u = session?.user
-    useAuthStore.setState({ user: u ? mapUser(u) : null, token: u?.id ?? null })
-  })
+  try {
+    const { session } = await getSession()
+    await applySession(session)
+    supabase.auth.onAuthStateChange((_event, nextSession) => {
+      applySession(nextSession)
+    })
+  } catch {
+    // Keep any persisted session if the network is unavailable.
+  } finally {
+    useAuthStore.setState({ hasHydrated: true })
+  }
 }
 
 export const useAuthStore = create(
@@ -43,8 +81,4 @@ export const useAuthStore = create(
   ),
 )
 
-// Restore session on load
-useAuthStore.subscribe(() => {})
-initAuth().then(() => {
-  useAuthStore.setState({ hasHydrated: true })
-})
+initAuth()

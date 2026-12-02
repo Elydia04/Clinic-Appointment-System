@@ -29,7 +29,7 @@ function formatSlot(startsAt, endsAt) {
 export default function DoctorProfile() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { selectedDoctor, availability, loading, error, fetchDoctor, fetchAvailability } = useDoctorStore()
+  const { selectedDoctor, availability, loading, error, availabilityError, fetchDoctor, fetchAvailability } = useDoctorStore()
 
   useEffect(() => {
     fetchDoctor(id).catch(() => {})
@@ -76,7 +76,7 @@ export default function DoctorProfile() {
               <p className="mt-4 text-sm leading-7 text-text-muted">{selectedDoctor.bio}</p>
             )}
           </div>
-          <Button onClick={() => navigate(`/book/${selectedDoctor.id}`)}>
+          <Button className="w-full sm:w-auto" onClick={() => navigate(`/book/${selectedDoctor.id}`)}>
             Book appointment
           </Button>
         </div>
@@ -94,7 +94,18 @@ export default function DoctorProfile() {
           </div>
         </div>
 
-        {loading ? (
+        {availabilityError ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+            <p className="text-sm text-red-700">{availabilityError}</p>
+            <Button
+              variant="secondary"
+              className="mt-3"
+              onClick={() => fetchAvailability(id).catch(() => {})}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : loading ? (
           <Loader label="Loading availability" />
         ) : freeSlots.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-surface-muted p-6 text-center">

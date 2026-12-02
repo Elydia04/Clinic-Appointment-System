@@ -4,6 +4,7 @@ import {
   ShieldCheck,
   Sparkle,
 } from '@phosphor-icons/react'
+import Logo from './Logo'
 
 const highlights = [
   {
@@ -26,8 +27,8 @@ export default function AuthLayout({
   footer,
 }) {
   return (
-    <div className="min-h-screen bg-[#f6fbfb] lg:grid lg:grid-cols-[1.15fr_0.85fr]">
-      <section className="relative hidden min-h-screen overflow-hidden bg-clinic-900 text-white lg:flex lg:flex-col">
+    <div className="min-h-dvh bg-[#f6fbfb] lg:grid lg:grid-cols-[1.15fr_0.85fr]">
+      <section className="relative hidden min-h-dvh overflow-hidden bg-clinic-900 text-white lg:flex lg:flex-col">
         <div className="absolute inset-0 bg-[linear-gradient(145deg,#0f766e_0%,#115e59_45%,#134e4a_100%)]" />
 
         {/* Drifting background orbs */}
@@ -57,9 +58,7 @@ export default function AuthLayout({
             <div className="relative flex h-11 w-11 items-center justify-center">
               <span className="animate-pulse-ring absolute inset-0 rounded-2xl bg-white/20" />
               <span className="animate-pulse-ring absolute inset-0 rounded-2xl bg-white/10" style={{ animationDelay: '0.8s' }} />
-              <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-sm font-bold ring-1 ring-white/20 backdrop-blur-md">
-                CA
-              </div>
+              <Logo variant="inverse" size={44} />
             </div>
             <div>
               <p className="text-sm font-semibold text-white">Clinic Appointment System</p>
@@ -117,19 +116,17 @@ export default function AuthLayout({
             </div>
             <div>
               <p className="text-sm font-medium text-white">Built for patients and staff</p>
-              <p className="text-xs text-clinic-100">Personal project mode. Connect Supabase when you are ready.</p>
+              <p className="text-xs text-clinic-100">Patients and staff share one secure workspace.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-6 lg:px-10 xl:px-16">
+      <section className="relative flex min-h-dvh items-center justify-center px-4 py-10 sm:px-6 lg:px-10 xl:px-16">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(20,184,166,0.09),_transparent_42%),linear-gradient(to_bottom,_#f8fafc,_#eef6f5)]" />
         <div className="relative w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-clinic-600 text-sm font-bold text-white shadow-sm">
-              CA
-            </div>
+            <Logo size={44} className="rounded-2xl shadow-sm" />
             <div>
               <p className="text-sm font-semibold text-text">Clinic Appointment System</p>
               <p className="text-xs text-text-muted">Patient & staff portal</p>
@@ -147,7 +144,7 @@ export default function AuthLayout({
           </div>
 
           <p className="mt-6 text-center text-xs text-text-muted">
-            Demo workspace. Your mock data stays in this browser.
+            Secure sign-in for patients and clinic staff.
           </p>
         </div>
       </section>

@@ -436,6 +436,17 @@ erDiagram
 | POST / PUT / DELETE | `/api/doctors` and `/api/doctors/:id` | Admin | Manage doctors |
 | POST / PUT | `/api/doctors/:id/availability` | Admin | Manage slots |
 
+### Server-side enforcement (Supabase)
+
+These rules live in `supabase/schema.sql`, not just the UI:
+
+- RLS policies: patients can only `UPDATE` their own appointment to `CANCELLED` from `PENDING`/`APPROVED`; staff have a separate update policy. A trigger blocks non-staff profile role changes.
+- Unique partial index on `appointments(slot_id)` for `PENDING`/`APPROVED` — a taken slot fails with `23505`, which the store maps to `409` so the UI shows "slot taken".
+- Exclusion constraint `availability_slots_no_overlap` (needs `btree_gist`) rejects overlapping slots per doctor (`23P01`).
+- `prevent_doctor_delete_with_upcoming` trigger blocks deleting a doctor with upcoming `PENDING`/`APPROVED` visits; deleting a doctor with only past visits keeps appointment history (FKs are `ON DELETE SET NULL`).
+- `appointments_rejection_reason_check` requires a non-empty reason when `status = 'REJECTED'`.
+- `mark_completed_appointments()` (RPC, called on appointment fetches) moves `APPROVED` visits whose date passed to `COMPLETED`.
+
 ## 10. Zustand Stores (suggested)
 
 | Store | Holds |

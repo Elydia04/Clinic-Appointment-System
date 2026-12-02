@@ -12,7 +12,9 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
+import { useAppointmentStore } from '../store/useAppointmentStore'
 import { isSupabaseConfigured, signOut } from '../lib/supabase'
+import Logo from './Logo'
 import Modal from './Modal'
 
 const iconMap = {
@@ -178,6 +180,18 @@ export default function AppShell({ navItems, title }) {
   const location = useLocation()
   const useSupabase = isSupabaseConfigured()
 
+  const pendingCount = useAppointmentStore((s) => s.pendingRequests.length)
+  const requestsLoaded = useAppointmentStore((s) => s.requestsLoaded)
+  const fetchPendingRequests = useAppointmentStore((s) => s.fetchPendingRequests)
+  const isStaff = user?.role === 'admin' || user?.role === 'staff'
+
+  // Load the pending count once so the sidebar badge is accurate outside the
+  // dashboard/requests pages too.
+  useEffect(() => {
+    if (!isStaff || requestsLoaded) return
+    fetchPendingRequests().catch(() => {})
+  }, [isStaff, requestsLoaded, fetchPendingRequests])
+
   const handleLogout = async () => {
     if (useSupabase) {
       await signOut()
@@ -192,13 +206,11 @@ export default function AppShell({ navItems, title }) {
     ) || navItems[0]
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(20,184,166,0.08),_transparent_32%),linear-gradient(to_bottom,_#f8fafc,_#f1f5f9)] text-text">
-      <div className="flex min-h-screen w-full">
+    <div className="min-h-dvh bg-[radial-gradient(circle_at_top,_rgba(20,184,166,0.08),_transparent_32%),linear-gradient(to_bottom,_#f8fafc,_#f1f5f9)] text-text">
+      <div className="flex min-h-dvh w-full">
         <aside className="hidden w-72 shrink-0 flex-col border-r border-border/70 bg-white/80 px-5 py-6 backdrop-blur lg:flex">
           <div className="flex items-center gap-3 px-2">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-clinic-600 text-sm font-bold text-white shadow-sm">
-              CA
-            </div>
+            <Logo size={44} className="rounded-2xl shadow-sm" />
             <div>
               <p className="text-sm font-semibold text-text">Clinic Appointment</p>
               <p className="text-xs text-text-muted">Care management</p>
@@ -240,6 +252,15 @@ export default function AppShell({ navItems, title }) {
                         className={isActive ? 'text-white' : 'text-clinic-700'}
                       />
                       <span>{item.label}</span>
+                      {item.label === 'Requests' && pendingCount > 0 && (
+                        <span
+                          className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {pendingCount}
+                        </span>
+                      )}
                     </>
                   )}
                 </NavLink>
@@ -267,13 +288,16 @@ export default function AppShell({ navItems, title }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 border-b border-border/70 bg-white/75 px-4 py-4 backdrop-blur-md sm:px-6 lg:px-8">
             <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-clinic-700">
-                  {title}
-                </p>
-                <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-text sm:text-2xl">
-                  {activeItem?.label || title}
-                </h1>
+              <div className="flex min-w-0 items-center gap-3">
+                <Logo size={36} className="lg:hidden" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-clinic-700">
+                    {title}
+                  </p>
+                  <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-text sm:text-2xl">
+                    {activeItem?.label || title}
+                  </h1>
+                </div>
               </div>
 
               <UserMenu user={user} onLogout={handleLogout} />
@@ -299,6 +323,15 @@ export default function AppShell({ navItems, title }) {
                       <>
                         <Icon size={16} weight={isActive ? 'fill' : 'duotone'} />
                         {item.label}
+                        {item.label === 'Requests' && pendingCount > 0 && (
+                          <span
+                            className={`rounded-full px-1.5 text-[10px] font-semibold ${
+                              isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'
+                            }`}
+                          >
+                            {pendingCount}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>
