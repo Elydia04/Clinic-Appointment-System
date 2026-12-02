@@ -1,3 +1,11 @@
+# Clinic Appointment System
+
+Web app for patients to browse doctors and book appointments, and for admin/staff to manage doctors, availability, and approve or reject bookings.
+
+See `AGENTS.md` and `docs/clinic-appointment-flowchart.md` for the full specification.
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
