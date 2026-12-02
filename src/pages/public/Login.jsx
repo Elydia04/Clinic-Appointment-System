@@ -72,9 +72,15 @@ export default function Login() {
         } else if (error) {
           throw error
         } else {
-          user = data.user
-          token = user.id
-          role = user.user_metadata?.role || 'patient'
+          const rawUser = data.user
+          token = rawUser.id
+          role = rawUser.user_metadata?.role || 'patient'
+          user = {
+            id: rawUser.id,
+            email: rawUser.email,
+            name: rawUser.user_metadata?.name || rawUser.email?.split('@')[0] || 'User',
+            role,
+          }
         }
       } else {
         const { data } = await api.post('/auth/login', form)
