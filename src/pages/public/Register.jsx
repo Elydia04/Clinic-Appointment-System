@@ -7,6 +7,7 @@ import AuthLayout from '../../components/AuthLayout'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
 import { toast } from '../../store/useToastStore'
+import { useAuthStore } from '../../store/useAuthStore'
 
 const mockEnabled = isMockEnabled()
 const useSupabase = isSupabaseConfigured()
