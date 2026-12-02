@@ -5,9 +5,6 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 const useMock = isMockEnabled()
 const useSupabase = isSupabaseConfigured()
-// In dev, always wire the mock adapter so Login can fall back to mock test accounts
-// even when Supabase is the primary auth provider.
-const mockAlwaysActive = useMock || import.meta.env.DEV
 
 // For Supabase mode, we don't need a base REST API - we'll call Supabase directly
 // Keep axios for potential custom backend later, but no default baseURL when using Supabase
@@ -28,7 +25,10 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-if (mockAlwaysActive) {
+// Only attach the mock adapter when mock mode is explicitly enabled.
+// In Supabase mode the Login page calls mockRequest() directly for the
+// test-account fallback, so we do NOT blanket-intercept here.
+if (useMock) {
   api.interceptors.request.use((config) => {
     config.adapter = () => mockRequest(config).then((res) => ({ ...res, status: 200, statusText: 'OK', headers: {}, config }))
     return config

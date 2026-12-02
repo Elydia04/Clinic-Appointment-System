@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import api from '../../api/client'
-import { isMockEnabled } from '../../api/mock'
+import api, { useMock } from '../../api/client'
+import { isMockEnabled, mockRequest } from '../../api/mock'
 import { isSupabaseConfigured, signIn } from '../../lib/supabase'
 import AuthLayout from '../../components/AuthLayout'
 import Button from '../../components/Button'
@@ -61,7 +61,7 @@ export default function Login() {
 
         if (isAuthError && import.meta.env.DEV) {
           try {
-            const { data: mockData } = await api.post('/auth/login', form)
+            const { data: mockData } = await mockRequest({ method: 'post', url: '/auth/login', data: form })
             user = mockData.user
             token = mockData.token
             role = mockData.user?.role
