@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
-import { CalendarBlank, Stethoscope } from '@phosphor-icons/react'
+import { memo, useEffect, useMemo, useState } from 'react'
+import { CalendarBlank, Stethoscope, Calendar } from '@phosphor-icons/react'
+import { format, parseISO } from 'date-fns'
 import Button from '../../components/Button'
 import Loader from '../../components/Loader'
 import Modal from '../../components/Modal'
 import StatusBadge from '../../components/StatusBadge'
+import CalendarView from '../../components/CalendarView'
 import { displayStatus } from '../../lib/appointmentStatus'
 import { toast } from '../../store/useToastStore'
 import { useAppointmentStore } from '../../store/useAppointmentStore'
@@ -19,10 +21,87 @@ function formatTime(dt) {
 
 const CANCELLABLE = ['PENDING', 'APPROVED']
 
+function isCancellable(appt) {
+  if (!CANCELLABLE.includes(appt.status)) return false
+  if (appt.startsAt && new Date(appt.startsAt) < new Date()) return false
+  return true
+}
+
+function AppointmentCardBase({ appt, index, onCancel }) {
+  return (
+    <div
+      className={`rounded-2xl border border-border bg-white p-5 shadow-sm animate-fade-up stagger-${(index % 4) + 1}`}
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-clinic-50 text-clinic-700">
+            <Stethoscope size={20} weight="duotone" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-text">{appt.doctorName || 'Doctor'}</h3>
+            {appt.doctorSpecialty && (
+              <p className="text-xs text-text-muted">{appt.doctorSpecialty}</p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <StatusBadge status={displayStatus(appt)} />
+              {appt.startsAt && (
+                <span className="text-xs text-text-muted">
+                  {formatDate(appt.startsAt)} · {formatTime(appt.startsAt)}
+                  {appt.endsAt ? ` – ${formatTime(appt.endsAt)}` : ''}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {isCancellable(appt) && (
+          <Button variant="secondary" className="shrink-0" onClick={() => onCancel(appt)}>
+            Cancel
+          </Button>
+        )}
+      </div>
+
+      {appt.reason && (
+        <div className="mt-4 rounded-xl bg-surface-muted px-4 py-3">
+          <p className="text-xs font-semibold text-text-muted">Reason</p>
+          <p className="mt-1 text-sm text-text">{appt.reason}</p>
+        </div>
+      )}
+
+      {appt.status === 'REJECTED' && appt.rejectionReason && (
+        <div className="mt-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+          <p className="text-xs font-semibold text-red-700">Rejection reason</p>
+          <p className="mt-1 text-sm text-red-800">{appt.rejectionReason}</p>
+        </div>
+      )}
+
+      {appt.status === 'CANCELLED' && !isCancellable(appt) && appt.startsAt && new Date(appt.startsAt) < new Date() && (
+        <p className="mt-3 text-xs text-text-muted">This appointment is in the past and cannot be changed.</p>
+      )}
+    </div>
+  )
+}
+
+const AppointmentCard = memo(AppointmentCardBase)
+
+function EmptyState({ message, description }) {
+  return (
+    <div className="rounded-2xl border border-border bg-white p-10 text-center shadow-sm">
+      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-clinic-50 text-clinic-700">
+        <CalendarBlank size={24} weight="duotone" aria-hidden="true" />
+      </div>
+      <p className="text-sm font-medium text-text">{message}</p>
+      <p className="mt-1 text-sm text-text-muted">{description}</p>
+    </div>
+  )
+}
+
 export default function MyAppointments() {
   const { myAppointments, loading, error, fetchMyAppointments, cancelAppointment } = useAppointmentStore()
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelling, setCancelling] = useState(false)
+  const [viewMode, setViewMode] = useState('list')
+  const [selectedDate, setSelectedDate] = useState(null)
 
   useEffect(() => { fetchMyAppointments().catch(() => {}) }, [fetchMyAppointments])
 
@@ -40,91 +119,96 @@ export default function MyAppointments() {
     }
   }
 
-  const isCancellable = (appt) => {
-    if (!CANCELLABLE.includes(appt.status)) return false
-    if (appt.startsAt && new Date(appt.startsAt) < new Date()) return false
-    return true
-  }
+  const visibleAppointments = useMemo(() => {
+    if (!selectedDate) return myAppointments
+    const target = format(selectedDate, 'yyyy-MM-dd')
+    return myAppointments.filter(
+      (appt) => appt.startsAt && format(parseISO(appt.startsAt), 'yyyy-MM-dd') === target,
+    )
+  }, [myAppointments, selectedDate])
 
   return (
     <div className="space-y-6 animate-fade-up">
-      <div>
-        <p className="text-sm font-semibold text-clinic-700">Patient portal</p>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-text">My appointments</h2>
-        <p className="mt-1 text-sm text-text-muted">Track all your upcoming and past clinic visits.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-clinic-700">Patient portal</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-text">My appointments</h2>
+          <p className="mt-1 text-sm text-text-muted">Track all your upcoming and past clinic visits.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${viewMode === 'list' ? 'bg-clinic-600 text-white' : 'text-text-muted hover:bg-slate-100'}`}
+            aria-pressed={viewMode === 'list'}
+          >
+            List
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('calendar')}
+            className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${viewMode === 'calendar' ? 'bg-clinic-600 text-white' : 'text-text-muted hover:bg-slate-100'}`}
+            aria-pressed={viewMode === 'calendar'}
+          >
+            <Calendar size={16} weight="bold" aria-hidden="true" /> Calendar
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           {error}{' '}
           <button type="button" onClick={() => fetchMyAppointments()} className="underline">Retry</button>
         </div>
       )}
 
       {loading && myAppointments.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-white p-10 shadow-sm"><Loader label="Loading appointments" /></div>
+        <div className="rounded-2xl border border-border bg-white p-10 shadow-sm" aria-live="polite">
+          <Loader label="Loading appointments" />
+        </div>
+      ) : viewMode === 'calendar' ? (
+        <CalendarView
+          appointments={myAppointments}
+          onDateSelect={(date) => {
+            setSelectedDate(date)
+            setViewMode('list')
+          }}
+          selectedDate={selectedDate}
+        />
       ) : myAppointments.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-white p-10 text-center shadow-sm">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-clinic-50 text-clinic-700">
-            <CalendarBlank size={24} weight="duotone" />
+        <EmptyState message="No appointments yet" description="Browse doctors and book your first appointment." />
+      ) : selectedDate ? (
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-xl bg-clinic-50 px-4 py-3 ring-1 ring-clinic-100">
+            <Calendar size={18} weight="duotone" className="text-clinic-700 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-medium text-clinic-900">
+                Showing appointments for {format(selectedDate, 'EEEE, MMMM d, yyyy')}
+              </p>
+              <p className="text-xs text-clinic-700">{visibleAppointments.length} appointment{visibleAppointments.length !== 1 ? 's' : ''}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedDate(null)}
+              className="ml-auto text-sm font-medium text-clinic-700 hover:text-clinic-800"
+            >
+              Clear filter
+            </button>
           </div>
-          <p className="text-sm font-medium text-text">No appointments yet</p>
-          <p className="mt-1 text-sm text-text-muted">Browse doctors and book your first appointment.</p>
+          {visibleAppointments.length === 0 ? (
+            <EmptyState message="No appointments on this date" description="Select another date or book a new appointment." />
+          ) : (
+            <div className="space-y-4" role="list" aria-label="Appointments">
+              {visibleAppointments.map((appt, i) => (
+                <AppointmentCard key={appt.id} appt={appt} index={i} onCancel={setCancelTarget} />
+              ))}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-4" role="list" aria-label="Appointments">
           {myAppointments.map((appt, i) => (
-            <div
-              key={appt.id}
-              className={`rounded-2xl border border-border bg-white p-5 shadow-sm animate-fade-up stagger-${(i % 4) + 1}`}
-            >
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-clinic-50 text-clinic-700">
-                    <Stethoscope size={20} weight="duotone" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-text">{appt.doctorName || 'Doctor'}</h3>
-                    {appt.doctorSpecialty && (
-                      <p className="text-xs text-text-muted">{appt.doctorSpecialty}</p>
-                    )}
-                    <div className="mt-2 flex flex-wrap items-center gap-3">
-                      <StatusBadge status={displayStatus(appt)} />
-                      {appt.startsAt && (
-                        <span className="text-xs text-text-muted">
-                          {formatDate(appt.startsAt)} · {formatTime(appt.startsAt)}
-                          {appt.endsAt ? ` – ${formatTime(appt.endsAt)}` : ''}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {isCancellable(appt) && (
-                  <Button variant="secondary" className="shrink-0" onClick={() => setCancelTarget(appt)}>
-                    Cancel
-                  </Button>
-                )}
-              </div>
-
-              {appt.reason && (
-                <div className="mt-4 rounded-xl bg-surface-muted px-4 py-3">
-                  <p className="text-xs font-semibold text-text-muted">Reason</p>
-                  <p className="mt-1 text-sm text-text">{appt.reason}</p>
-                </div>
-              )}
-
-              {appt.status === 'REJECTED' && appt.rejectionReason && (
-                <div className="mt-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
-                  <p className="text-xs font-semibold text-red-700">Rejection reason</p>
-                  <p className="mt-1 text-sm text-red-800">{appt.rejectionReason}</p>
-                </div>
-              )}
-
-              {appt.status === 'CANCELLED' && !isCancellable(appt) && appt.startsAt && new Date(appt.startsAt) < new Date() && (
-                <p className="mt-3 text-xs text-text-muted">This appointment is in the past and cannot be changed.</p>
-              )}
-            </div>
+            <AppointmentCard key={appt.id} appt={appt} index={i} onCancel={setCancelTarget} />
           ))}
         </div>
       )}

@@ -199,11 +199,11 @@ declare
   updated integer;
 begin
   update public.appointments a
-     set status = 'COMPLETED'
+    set status = 'COMPLETED'
     from public.availability_slots s
-   where a.slot_id = s.id
-     and a.status = 'APPROVED'
-     and s.starts_at < now();
+  where a.slot_id = s.id
+    and a.status = 'APPROVED'
+    and s.starts_at < now();
   get diagnostics updated = row_count;
   return updated;
 end;

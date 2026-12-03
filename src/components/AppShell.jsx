@@ -32,6 +32,7 @@ function UserMenu({ user, onLogout }) {
   const [open, setOpen] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const menuRef = useRef(null)
+  const menuItemsRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -61,6 +62,12 @@ function UserMenu({ user, onLogout }) {
         setOpen(false)
         setShowLogoutConfirm(false)
       }
+      if (!open) return
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        const items = menuItemsRef.current?.querySelectorAll('[role="menuitem"]')
+        items?.[0]?.focus()
+      }
     }
     document.addEventListener('mousedown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -71,6 +78,35 @@ function UserMenu({ user, onLogout }) {
   }, [open, showLogoutConfirm])
 
   const profilePath = user?.role === 'patient' ? '/profile' : '/admin'
+
+  const handleMenuItemKeyDown = (e, callback) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      callback()
+      return
+    }
+
+    const items = menuItemsRef.current?.querySelectorAll('[role="menuitem"]')
+    if (!items || items.length === 0) return
+    const currentIndex = Array.from(items).findIndex((item) => item === document.activeElement)
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      items[Math.min(currentIndex + 1, items.length - 1)]?.focus()
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      items[Math.max(currentIndex - 1, 0)]?.focus()
+    }
+    if (e.key === 'Home') {
+      e.preventDefault()
+      items[0]?.focus()
+    }
+    if (e.key === 'End') {
+      e.preventDefault()
+      items[items.length - 1]?.focus()
+    }
+  }
 
   return (
     <>
@@ -101,6 +137,7 @@ function UserMenu({ user, onLogout }) {
 
         {open && (
           <div
+            ref={menuItemsRef}
             role="menu"
             className="absolute right-0 z-30 mt-2 w-60 origin-top-right rounded-2xl border border-border bg-white p-2 shadow-[0_20px_50px_rgba(15,23,42,0.12)] animate-scale-in"
           >
@@ -112,26 +149,36 @@ function UserMenu({ user, onLogout }) {
             <button
               type="button"
               role="menuitem"
+              tabIndex={-1}
               onClick={() => {
                 setOpen(false)
                 navigate(profilePath)
               }}
+              onKeyDown={(e) => handleMenuItemKeyDown(e, () => {
+                setOpen(false)
+                navigate(profilePath)
+              })}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-text transition hover:bg-slate-100"
             >
-              <UserCircle size={18} weight="duotone" className="text-clinic-700" />
+              <UserCircle size={18} weight="duotone" className="text-clinic-700" aria-hidden="true" />
               {user?.role === 'patient' ? 'Profile' : 'Dashboard'}
             </button>
             <div className="my-1 h-px bg-border" />
             <button
               type="button"
               role="menuitem"
+              tabIndex={-1}
               onClick={() => {
                 setOpen(false)
                 setShowLogoutConfirm(true)
               }}
+              onKeyDown={(e) => handleMenuItemKeyDown(e, () => {
+                setOpen(false)
+                setShowLogoutConfirm(true)
+              })}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
             >
-              <SignOut size={18} weight="bold" />
+              <SignOut size={18} weight="bold" aria-hidden="true" />
               Log out
             </button>
           </div>
@@ -179,6 +226,7 @@ export default function AppShell({ navItems, title }) {
   const navigate = useNavigate()
   const location = useLocation()
   const useSupabase = isSupabaseConfigured()
+  const mainRef = useRef(null)
 
   const pendingCount = useAppointmentStore((s) => s.pendingRequests.length)
   const requestsLoaded = useAppointmentStore((s) => s.requestsLoaded)
@@ -205,8 +253,20 @@ export default function AppShell({ navItems, title }) {
       item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
     ) || navItems[0]
 
+  const handleSkipToMain = (e) => {
+    e.preventDefault()
+    mainRef.current?.focus()
+  }
+
   return (
     <div className="min-h-dvh bg-[radial-gradient(circle_at_top,_rgba(20,184,166,0.08),_transparent_32%),linear-gradient(to_bottom,_#f8fafc,_#f1f5f9)] text-text">
+      <a
+        href="#main-content"
+        onClick={handleSkipToMain}
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-4 focus:left-4 rounded-lg bg-clinic-600 px-4 py-2 text-sm font-medium text-white"
+      >
+        Skip to main content
+      </a>
       <div className="flex min-h-dvh w-full">
         <aside className="hidden w-72 shrink-0 flex-col border-r border-border/70 bg-white/80 px-5 py-6 backdrop-blur lg:flex">
           <div className="flex items-center gap-3 px-2">
@@ -228,7 +288,7 @@ export default function AppShell({ navItems, title }) {
             </p>
           </div>
 
-          <nav className="mt-6 flex flex-1 flex-col gap-1.5">
+          <nav className="mt-6 flex flex-1 flex-col gap-1.5" aria-label="Main navigation">
             {navItems.map((item) => {
               const Icon = iconMap[item.label] || SquaresFour
               return (
@@ -243,6 +303,7 @@ export default function AppShell({ navItems, title }) {
                         : 'text-text-muted hover:bg-slate-100 hover:text-text'
                     }`
                   }
+                  aria-current={({ isActive }) => (isActive ? 'page' : undefined)}
                 >
                   {({ isActive }) => (
                     <>
@@ -250,6 +311,7 @@ export default function AppShell({ navItems, title }) {
                         size={19}
                         weight={isActive ? 'fill' : 'duotone'}
                         className={isActive ? 'text-white' : 'text-clinic-700'}
+                        aria-hidden="true"
                       />
                       <span>{item.label}</span>
                       {item.label === 'Requests' && pendingCount > 0 && (
@@ -257,6 +319,7 @@ export default function AppShell({ navItems, title }) {
                           className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'
                           }`}
+                          aria-label={`${pendingCount} pending requests`}
                         >
                           {pendingCount}
                         </span>
@@ -303,7 +366,7 @@ export default function AppShell({ navItems, title }) {
               <UserMenu user={user} onLogout={handleLogout} />
             </div>
 
-            <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+            <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden" aria-label="Main navigation">
               {navItems.map((item) => {
                 const Icon = iconMap[item.label] || SquaresFour
                 return (
@@ -318,16 +381,18 @@ export default function AppShell({ navItems, title }) {
                           : 'bg-white text-text-muted ring-1 ring-border hover:text-text'
                       }`
                     }
+                    aria-current={({ isActive }) => (isActive ? 'page' : undefined)}
                   >
                     {({ isActive }) => (
                       <>
-                        <Icon size={16} weight={isActive ? 'fill' : 'duotone'} />
+                        <Icon size={16} weight={isActive ? 'fill' : 'duotone'} aria-hidden="true" />
                         {item.label}
                         {item.label === 'Requests' && pendingCount > 0 && (
                           <span
                             className={`rounded-full px-1.5 text-[10px] font-semibold ${
                               isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'
                             }`}
+                            aria-label={`${pendingCount} pending requests`}
                           >
                             {pendingCount}
                           </span>
@@ -340,7 +405,12 @@ export default function AppShell({ navItems, title }) {
             </nav>
           </header>
 
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main
+            id="main-content"
+            ref={mainRef}
+            tabIndex={-1}
+            className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          >
             <div key={location.pathname} className="w-full animate-page-enter">
               <Outlet />
             </div>

@@ -198,6 +198,84 @@
   .stagger-6 { animation-delay: 420ms; }
 }
 
+/* Focus visible styles for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--color-clinic-600);
+  outline-offset: 2px;
+}
+
+/* Ensure focus styles are visible in high contrast mode */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+  
+  .bg-clinic-600,
+  .bg-clinic-700,
+  .bg-clinic-500 {
+    background-color: CanvasText !important;
+    color: Canvas !important;
+  }
+  
+  .text-clinic-600,
+  .text-clinic-700,
+  .text-clinic-800 {
+    color: CanvasText !important;
+  }
+  
+  .border-clinic-200,
+  .border-clinic-400 {
+    border-color: CanvasText !important;
+  }
+}
+
+/* Skip link base style (handled inline in AppShell) */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 0;
+  background: var(--color-clinic-600);
+  color: white;
+  padding: 0.5rem 1rem;
+  z-index: 100;
+  text-decoration: none;
+  font-weight: 500;
+  border-radius: 0 0 0.5rem 0;
+}
+
+.skip-link:focus {
+  top: 0;
+}
+
+/* Ensure interactive elements have minimum touch target size */
+@media (pointer: coarse) {
+  button,
+  [role="button"],
+  a,
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* High contrast mode adjustments */
+@media (prefers-contrast: high) {
+  .bg-white {
+    background-color: white !important;
+  }
+  
+  .text-text-muted {
+    color: #334155 !important;
+  }
+  
+  .border-border {
+    border-color: #0f172a !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

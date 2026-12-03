@@ -6,11 +6,28 @@ const styles = {
   COMPLETED: 'bg-sky-50 text-sky-700 ring-sky-200',
 }
 
-export default function StatusBadge({ status }) {
+const statusLabels = {
+  PENDING: 'Pending approval',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+  COMPLETED: 'Completed',
+}
+
+export default function StatusBadge({ status, size = 'default', className = '' }) {
   const cls = styles[status] || 'bg-slate-100 text-slate-600 ring-slate-200'
+  const label = statusLabels[status] || status
+
+  const sizeClasses = {
+    xs: 'px-1.5 py-0.5 text-[10px]',
+    default: 'px-2.5 py-1 text-xs',
+    lg: 'px-3 py-1.5 text-sm',
+  }
+
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${cls}`}
+      className={`inline-flex items-center rounded-full font-semibold ring-1 ring-inset ${cls} ${sizeClasses[size]} ${className}`}
+      aria-label={`Status: ${label}`}
     >
       {status}
     </span>

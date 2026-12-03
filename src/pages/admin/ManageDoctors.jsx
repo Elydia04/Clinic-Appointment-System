@@ -12,7 +12,7 @@ const emptyForm = { name: '', specialty: '', bio: '', avatarUrl: '' }
 function DoctorAvatar({ name, avatarUrl, className = 'h-16 w-16' }) {
   const initials = name?.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('') || 'DR'
   if (avatarUrl) {
-    return <img src={avatarUrl} alt={name} className={`${className} rounded-2xl object-cover ring-1 ring-border`} />
+    return <img src={avatarUrl} alt={name} loading="lazy" decoding="async" className={`${className} rounded-2xl object-cover ring-1 ring-border`} />
   }
   return (
     <div className={`${className} flex items-center justify-center rounded-2xl bg-clinic-100 text-lg font-semibold text-clinic-800 ring-1 ring-clinic-200`}>

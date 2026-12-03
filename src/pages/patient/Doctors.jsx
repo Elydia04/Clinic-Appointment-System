@@ -7,7 +7,7 @@ import { useDoctorStore } from '../../store/useDoctorStore'
 function DoctorAvatar({ name, avatarUrl }) {
   const initials = name?.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('') || 'DR'
   if (avatarUrl) {
-    return <img src={avatarUrl} alt={name} className="h-16 w-16 rounded-2xl object-cover ring-1 ring-border" />
+    return <img src={avatarUrl} alt={name} loading="lazy" decoding="async" className="h-16 w-16 rounded-2xl object-cover ring-1 ring-border" />
   }
   return (
     <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-clinic-100 text-lg font-semibold text-clinic-800 ring-1 ring-clinic-200">
