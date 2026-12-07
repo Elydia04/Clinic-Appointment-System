@@ -43,7 +43,9 @@ export async function applySession(session) {
   const seq = ++sessionSeq
   const authUser = session?.user ?? null
   const user = await buildUser(authUser)
-  if (seq !== sessionSeq) return useAuthStore.getState().user
+  // Superseded: don't write, but still return the user for *this* session
+  // (Login uses it to pick /admin vs /home right after sign-in).
+  if (seq !== sessionSeq) return user
   useAuthStore.setState({
     user,
     token: authUser ? session.access_token ?? null : null,

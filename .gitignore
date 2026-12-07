@@ -42,7 +42,8 @@ Thumbs.db
 # Agent/tooling scratch data
 .freebuff
 .agents
-.claude
+.claude/*
+!.claude/skills/
 .codex
 .cursor
 

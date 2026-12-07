@@ -7,13 +7,20 @@ const styles = {
   EXPIRED: 'bg-orange-50 text-orange-700 ring-orange-200',
 }
 
+// Short label shown on the badge; the longer description is read by screen
+// readers (aria-label).
 const statusLabels = {
-  PENDING: 'Pending approval',
+  PENDING: 'Pending',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
-  EXPIRED: 'Expired (not reviewed in time)',
+  EXPIRED: 'Expired',
+}
+
+const statusDescriptions = {
+  PENDING: 'Pending approval',
+  EXPIRED: 'Expired, not reviewed in time',
 }
 
 export default function StatusBadge({ status, size = 'default', className = '' }) {
@@ -29,9 +36,9 @@ export default function StatusBadge({ status, size = 'default', className = '' }
   return (
     <span
       className={`inline-flex items-center rounded-full font-semibold ring-1 ring-inset ${cls} ${sizeClasses[size]} ${className}`}
-      aria-label={`Status: ${label}`}
+      aria-label={`Status: ${statusDescriptions[status] || label}`}
     >
-      {status}
+      {label}
     </span>
   )
 }

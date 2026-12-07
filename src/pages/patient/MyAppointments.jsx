@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import { CalendarBlank, Stethoscope, Calendar } from '@phosphor-icons/react'
+import { ArrowsClockwise, CalendarBlank, Stethoscope, Calendar } from '@phosphor-icons/react'
 import { format, parseISO } from 'date-fns'
 import Button from '../../components/Button'
 import Loader from '../../components/Loader'
 import Modal from '../../components/Modal'
 import StatusBadge from '../../components/StatusBadge'
 import CalendarView from '../../components/CalendarView'
+import RescheduleModal from '../../components/RescheduleModal'
 import { displayStatus } from '../../lib/appointmentStatus'
 import { toast } from '../../store/useToastStore'
 import { useAppointmentStore } from '../../store/useAppointmentStore'
@@ -27,7 +28,7 @@ function isCancellable(appt) {
   return true
 }
 
-function AppointmentCardBase({ appt, index, onCancel }) {
+function AppointmentCardBase({ appt, index, onCancel, onReschedule }) {
   return (
     <div
       className={`rounded-2xl border border-border bg-white p-5 shadow-sm animate-fade-up stagger-${(index % 4) + 1}`}
@@ -44,6 +45,11 @@ function AppointmentCardBase({ appt, index, onCancel }) {
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <StatusBadge status={displayStatus(appt)} />
+              {appt.rescheduledFrom && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700 ring-1 ring-inset ring-violet-200">
+                  <ArrowsClockwise size={12} weight="bold" aria-hidden="true" /> Rescheduled
+                </span>
+              )}
               {appt.startsAt && (
                 <span className="text-xs text-text-muted">
                   {formatDate(appt.startsAt)} · {formatTime(appt.startsAt)}
@@ -55,9 +61,16 @@ function AppointmentCardBase({ appt, index, onCancel }) {
         </div>
 
         {isCancellable(appt) && (
-          <Button variant="secondary" className="shrink-0" onClick={() => onCancel(appt)}>
-            Cancel
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            {appt.doctorId && (
+              <Button variant="secondary" onClick={() => onReschedule(appt)}>
+                <ArrowsClockwise size={15} weight="bold" aria-hidden="true" /> Reschedule
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => onCancel(appt)}>
+              Cancel
+            </Button>
+          </div>
         )}
       </div>
 
@@ -99,6 +112,7 @@ function EmptyState({ message, description }) {
 export default function MyAppointments() {
   const { myAppointments, loading, error, fetchMyAppointments, cancelAppointment } = useAppointmentStore()
   const [cancelTarget, setCancelTarget] = useState(null)
+  const [rescheduleTarget, setRescheduleTarget] = useState(null)
   const [cancelling, setCancelling] = useState(false)
   const [viewMode, setViewMode] = useState('list')
   const [selectedDate, setSelectedDate] = useState(null)
@@ -200,7 +214,7 @@ export default function MyAppointments() {
           ) : (
             <div className="space-y-4" role="list" aria-label="Appointments">
               {visibleAppointments.map((appt, i) => (
-                <AppointmentCard key={appt.id} appt={appt} index={i} onCancel={setCancelTarget} />
+                <AppointmentCard key={appt.id} appt={appt} index={i} onCancel={setCancelTarget} onReschedule={setRescheduleTarget} />
               ))}
             </div>
           )}
@@ -208,10 +222,12 @@ export default function MyAppointments() {
       ) : (
         <div className="space-y-4" role="list" aria-label="Appointments">
           {myAppointments.map((appt, i) => (
-            <AppointmentCard key={appt.id} appt={appt} index={i} onCancel={setCancelTarget} />
+            <AppointmentCard key={appt.id} appt={appt} index={i} onCancel={setCancelTarget} onReschedule={setRescheduleTarget} />
           ))}
         </div>
       )}
+
+      <RescheduleModal appointment={rescheduleTarget} onClose={() => setRescheduleTarget(null)} />
 
       <Modal
         open={!!cancelTarget}

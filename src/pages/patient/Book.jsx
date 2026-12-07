@@ -244,7 +244,7 @@ export default function Book() {
             <div className="border-t border-clinic-100 pt-3">
               <p className="text-xs font-semibold text-clinic-700">Status after booking</p>
               <span className="mt-1 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
-                PENDING — awaiting staff approval
+                Pending: awaiting staff approval
               </span>
             </div>
           </div>

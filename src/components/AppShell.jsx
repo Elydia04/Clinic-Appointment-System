@@ -16,6 +16,7 @@ import { useAppointmentStore } from '../store/useAppointmentStore'
 import { signOut } from '../lib/supabase'
 import Logo from './Logo'
 import Modal from './Modal'
+import NotificationBell from './NotificationBell'
 
 const iconMap = {
   Home: House,
@@ -365,7 +366,10 @@ export default function AppShell({ navItems, title }) {
                 </div>
               </div>
 
-              <UserMenu user={user} onLogout={handleLogout} />
+              <div className="flex shrink-0 items-center gap-2">
+                {user?.role === 'patient' && <NotificationBell userId={user.id} />}
+                <UserMenu user={user} onLogout={handleLogout} />
+              </div>
             </div>
 
             <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden" aria-label="Main navigation">

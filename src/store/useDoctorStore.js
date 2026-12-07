@@ -165,6 +165,22 @@ export const useDoctorStore = create((set, get) => ({
     return mapped
   },
 
+  // Bulk create (recurring slots). Slots overlapping this doctor's existing
+  // ones are skipped; the database's no-overlap constraint is the backstop.
+  createSlots: async (doctorId, slots) => {
+    const fresh = slots.filter((slot) => !findOverlap(get().availability, doctorId, slot.startsAt, slot.endsAt))
+    const skipped = slots.length - fresh.length
+    if (fresh.length === 0) return { created: 0, skipped }
+    const { data, error } = await supabase
+      .from('availability_slots')
+      .insert(fresh.map((slot) => ({ doctor_id: doctorId, starts_at: slot.startsAt, ends_at: slot.endsAt })))
+      .select()
+    if (error) throw normalizeDbError(error)
+    const mapped = data.map((row) => ({ ...mapSlot(row), isBooked: false }))
+    set((s) => ({ availability: [...s.availability, ...mapped].sort((x, y) => new Date(x.startsAt) - new Date(y.startsAt)) }))
+    return { created: mapped.length, skipped }
+  },
+
   updateSlot: async (doctorId, slotId, payload) => {
     if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt, slotId)) {
       throw overlapError()

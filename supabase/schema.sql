@@ -387,3 +387,154 @@ drop policy if exists "appointments update staff" on public.appointments;
 create policy "appointments update staff" on public.appointments
 for update to authenticated
 using (public.is_staff()) with check (public.is_staff());
+
+-- ===========================================================================
+-- Features: rescheduling, staff notes, notifications, admin status counts
+-- ===========================================================================
+
+-- A rescheduled booking points at the one it replaced.
+alter table public.appointments
+  add column if not exists rescheduled_from bigint references public.appointments(id) on delete set null;
+
+-- Patients move their own PENDING/APPROVED booking to another free slot of
+-- the same doctor. Atomic: the old booking is CANCELLED and a new PENDING one
+-- is created (staff re-approve). The insert still goes through
+-- validate_appointment_insert (2h notice, same doctor) and the one-active-
+-- booking-per-slot index, so every booking rule applies.
+create or replace function public.reschedule_appointment(p_appointment_id bigint, p_new_slot_id bigint)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  appt record;
+  new_id bigint;
+begin
+  select a.*, s.starts_at as slot_starts_at into appt
+  from public.appointments a
+  join public.availability_slots s on s.id = a.slot_id
+  where a.id = p_appointment_id
+  for update of a;
+
+  if not found or appt.user_id is distinct from auth.uid() then
+    raise exception 'Appointment not found.' using errcode = '22023';
+  end if;
+  if appt.status not in ('PENDING', 'APPROVED') then
+    raise exception 'Only pending or approved appointments can be rescheduled.' using errcode = '22023';
+  end if;
+  if appt.slot_starts_at < now() then
+    raise exception 'This appointment has already started.' using errcode = '22023';
+  end if;
+  if p_new_slot_id = appt.slot_id then
+    raise exception 'Pick a different time.' using errcode = '22023';
+  end if;
+
+  update public.appointments set status = 'CANCELLED' where id = appt.id;
+
+  insert into public.appointments (user_id, doctor_id, slot_id, reason, status, rescheduled_from)
+  values (appt.user_id, appt.doctor_id, p_new_slot_id, appt.reason, 'PENDING', appt.id)
+  returning id into new_id;
+
+  return new_id;
+end;
+$$;
+
+revoke execute on function public.reschedule_appointment(bigint, bigint) from public, anon;
+grant execute on function public.reschedule_appointment(bigint, bigint) to authenticated;
+
+-- Staff-only notes. A separate table (not a column on appointments) because
+-- patients can read their own appointment rows.
+create table if not exists public.appointment_notes (
+  appointment_id bigint primary key references public.appointments(id) on delete cascade,
+  body text not null default '',
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.appointment_notes enable row level security;
+
+drop policy if exists "appointment notes staff only" on public.appointment_notes;
+create policy "appointment notes staff only" on public.appointment_notes
+for all to authenticated using (public.is_staff()) with check (public.is_staff());
+
+create or replace function public.stamp_appointment_note()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = now();
+  new.updated_by = auth.uid();
+  return new;
+end;
+$$;
+
+drop trigger if exists appointment_notes_stamp on public.appointment_notes;
+create trigger appointment_notes_stamp before insert or update on public.appointment_notes
+for each row execute function public.stamp_appointment_note();
+
+-- In-app notifications for patients. Rows are created only by the trigger
+-- below; users can read their own and mark them read (via the function).
+-- The UI builds the text from the joined appointment so times show in the
+-- patient's own timezone.
+create table if not exists public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  appointment_id bigint references public.appointments(id) on delete cascade,
+  kind text not null check (kind in ('APPROVED', 'REJECTED', 'EXPIRED')),
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_user_idx on public.notifications(user_id, created_at desc);
+
+alter table public.notifications enable row level security;
+
+drop policy if exists "notifications select own" on public.notifications;
+create policy "notifications select own" on public.notifications
+for select to authenticated using (user_id = auth.uid());
+
+create or replace function public.notify_appointment_status()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status and new.status in ('APPROVED', 'REJECTED', 'EXPIRED') then
+    insert into public.notifications (user_id, appointment_id, kind)
+    values (new.user_id, new.id, new.status);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists appointments_notify_status on public.appointments;
+create trigger appointments_notify_status after update of status on public.appointments
+for each row execute function public.notify_appointment_status();
+
+create or replace function public.mark_notifications_read()
+returns void language sql security definer set search_path = public as $$
+  update public.notifications set read_at = now()
+  where user_id = auth.uid() and read_at is null;
+$$;
+
+revoke execute on function public.mark_notifications_read() from public, anon;
+grant execute on function public.mark_notifications_read() to authenticated;
+
+-- Live updates for the notification bell (Supabase Realtime respects RLS).
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications'
+  ) then
+    alter publication supabase_realtime add table public.notifications;
+  end if;
+exception when others then
+  raise warning 'notifications not added to realtime (bell still refreshes on navigation): %', sqlerrm;
+end $$;
+
+-- Per-status totals for the admin Requests tabs (staff only).
+create or replace function public.appointment_status_counts()
+returns table (status text, total bigint) language sql stable security definer set search_path = public as $$
+  select a.status, count(*)
+  from public.appointments a
+  where public.is_staff()
+  group by a.status;
+$$;
+
+revoke execute on function public.appointment_status_counts() from public, anon;
+grant execute on function public.appointment_status_counts() to authenticated;
+
+create index if not exists appointments_status_slot_idx on public.appointments(status, slot_id);
