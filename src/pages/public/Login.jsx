@@ -4,12 +4,11 @@ import { signIn } from '../../lib/supabase'
 import AuthLayout from '../../components/AuthLayout'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
-import { useAuthStore } from '../../store/useAuthStore'
+import { applySession } from '../../store/useAuthStore'
 
 export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
-  const login = useAuthStore((s) => s.login)
   const registered = location.state?.registered
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -40,16 +39,9 @@ export default function Login() {
       const { data, error } = await signIn({ email: form.email, password: form.password })
       if (error) throw error
 
-      const rawUser = data.user
-      const role = rawUser.user_metadata?.role || 'patient'
-      const user = {
-        id: rawUser.id,
-        email: rawUser.email,
-        name: rawUser.user_metadata?.name || rawUser.email?.split('@')[0] || 'User',
-        role,
-      }
-
-      login({ user, token: data.session?.access_token ?? null })
+      // Role comes from the profiles table, never from editable auth metadata.
+      const user = await applySession(data.session)
+      const role = user?.role
       navigate(role === 'admin' || role === 'staff' ? '/admin' : '/home', { replace: true })
     } catch (err) {
       let msg = err.message || err.error_description || 'Unable to sign in. Please check your credentials.'

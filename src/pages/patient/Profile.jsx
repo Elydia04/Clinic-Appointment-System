@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import { UserCircle } from '@phosphor-icons/react'
-import { supabase, isSupabaseConfigured } from '../../lib/supabase'
-import api from '../../api/client'
+import { supabase } from '../../lib/supabase'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
 import { toast } from '../../store/useToastStore'
 import { useAuthStore } from '../../store/useAuthStore'
 
-const useSupabase = isSupabaseConfigured()
-
 export default function Profile() {
-  const { user, login, token } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const setUser = useAuthStore((s) => s.setUser)
   const [form, setForm] = useState({ name: '', email: '', phone: '' })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -19,18 +17,13 @@ export default function Profile() {
   useEffect(() => {
     const load = async () => {
       try {
-        if (useSupabase) {
-          const { data, error } = await supabase
-            .from('profiles')
-            .select('name, email, phone')
-            .eq('id', user.id)
-            .single()
-          if (error) throw error
-          setForm({ name: data.name || '', email: data.email || '', phone: data.phone || '' })
-        } else {
-          const { data } = await api.get('/users/me')
-          setForm({ name: data.name || '', email: data.email || '', phone: data.phone || '' })
-        }
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('name, email, phone')
+          .eq('id', user.id)
+          .single()
+        if (error) throw error
+        setForm({ name: data.name || '', email: data.email || '', phone: data.phone || '' })
       } catch {
         setForm({ name: user?.name || '', email: user?.email || '', phone: '' })
       } finally {
@@ -48,8 +41,6 @@ export default function Profile() {
   const validate = () => {
     const next = {}
     if (!form.name.trim()) next.name = 'Name is required.'
-    if (!form.email.trim()) next.email = 'Email is required.'
-    else if (!/\S+@\S+\.\S+/.test(form.email)) next.email = 'Enter a valid email address.'
     return next
   }
 
@@ -59,22 +50,18 @@ export default function Profile() {
     if (Object.keys(next).length) return setErrors(next)
     setSaving(true)
     try {
-      if (useSupabase) {
-        const { error } = await supabase
-          .from('profiles')
-          .update({ name: form.name, email: form.email, phone: form.phone })
-          .eq('id', user.id)
-        if (error) throw error
-        // Keep Supabase Auth metadata in sync so the name survives a reload
-        // (the signed-in user is rebuilt from metadata on session restore).
-        const { error: authError } = await supabase.auth.updateUser({
-          data: { name: form.name },
-        })
-        if (authError) throw authError
-      } else {
-        await api.put('/users/me', form)
-      }
-      login({ user: { ...user, name: form.name, email: form.email }, token })
+      // Email is not updated: it is the login address and is read-only here.
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name: form.name, phone: form.phone })
+        .eq('id', user.id)
+      if (error) throw error
+      // Keep auth metadata in sync as a fallback display name.
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { name: form.name },
+      })
+      if (authError) throw authError
+      setUser({ ...user, name: form.name })
       toast.success('Profile updated.')
     } catch (err) {
       toast.error(err.message || err.response?.data?.message || 'Unable to update profile.')
@@ -135,10 +122,13 @@ export default function Profile() {
                 name="email"
                 type="email"
                 value={form.email}
-                onChange={onChange}
-                className="w-full rounded-xl border border-border px-4 py-3 text-sm outline-none transition focus:border-clinic-400 focus:ring-4 focus:ring-clinic-100"
-                placeholder="you@example.com"
+                readOnly
+                aria-describedby="email-help"
+                className="w-full cursor-not-allowed rounded-xl border border-border bg-surface-muted px-4 py-3 text-sm text-text-muted outline-none"
               />
+              <p id="email-help" className="mt-1.5 text-xs text-text-muted">
+                This is your sign-in email and can't be changed here.
+              </p>
             </FormField>
 
             <FormField label="Phone (optional)" id="phone">

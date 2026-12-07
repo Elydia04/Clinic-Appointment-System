@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppointmentStore } from '../store/useAppointmentStore'
-import { isSupabaseConfigured, signOut } from '../lib/supabase'
+import { signOut } from '../lib/supabase'
 import Logo from './Logo'
 import Modal from './Modal'
 
@@ -225,7 +225,6 @@ export default function AppShell({ navItems, title }) {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
-  const useSupabase = isSupabaseConfigured()
   const mainRef = useRef(null)
 
   const pendingCount = useAppointmentStore((s) => s.pendingRequests.length)
@@ -241,8 +240,10 @@ export default function AppShell({ navItems, title }) {
   }, [isStaff, requestsLoaded, fetchPendingRequests])
 
   const handleLogout = async () => {
-    if (useSupabase) {
+    try {
       await signOut()
+    } catch {
+      // Still clear local state if the network call fails.
     }
     logout()
     navigate('/login', { replace: true })
@@ -268,7 +269,8 @@ export default function AppShell({ navItems, title }) {
         Skip to main content
       </a>
       <div className="flex min-h-dvh w-full">
-        <aside className="hidden w-72 shrink-0 flex-col border-r border-border/70 bg-white/80 px-5 py-6 backdrop-blur lg:flex">
+        {/* Sticky: nav stays in view while long pages (doctor list, requests) scroll. */}
+        <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col self-start overflow-y-auto border-r border-border/70 bg-white/80 px-5 py-6 backdrop-blur lg:flex">
           <div className="flex items-center gap-3 px-2">
             <Logo size={44} className="rounded-2xl shadow-sm" />
             <div>

@@ -8,7 +8,14 @@
 --   * availability slots cannot overlap for the same doctor
 --   * a REJECTED appointment must carry a reason
 --   * one active (PENDING/APPROVED) appointment per slot
---   * APPROVED appointments whose date passed become COMPLETED
+--   * APPROVED appointments whose end time passed become COMPLETED
+--   * PENDING appointments whose start time passed become EXPIRED
+--   * every signup is a patient; staff are promoted by hand (see bottom)
+--   * patients can only book future slots (2h notice) for the slot's own doctor
+--   * patients cannot change their profile email (it would not change login)
+--
+-- Promote a staff member (run in the SQL Editor):
+--   update public.profiles set role = 'admin' where email = 'someone@example.com';
 
 create extension if not exists pgcrypto;
 -- Needed for the "no overlapping slots" exclusion constraint.
@@ -68,6 +75,11 @@ alter table public.appointments drop constraint if exists appointments_doctor_id
 alter table public.appointments add constraint appointments_doctor_id_fkey
   foreign key (doctor_id) references public.doctors(id) on delete set null;
 
+-- Allow the EXPIRED status (unanswered requests whose time has passed).
+alter table public.appointments drop constraint if exists appointments_status_check;
+alter table public.appointments add constraint appointments_status_check
+  check (status in ('PENDING','APPROVED','REJECTED','CANCELLED','COMPLETED','EXPIRED'));
+
 -- One active booking per slot (PENDING/APPROVED holds slot)
 create unique index if not exists appointments_active_slot_uidx
   on public.appointments(slot_id)
@@ -122,7 +134,8 @@ drop trigger if exists appointments_set_updated_at on public.appointments;
 create trigger appointments_set_updated_at before update on public.appointments
 for each row execute function public.set_updated_at();
 
--- Create profile on signup
+-- Create profile on signup. The role is ALWAYS 'patient': signup metadata is
+-- written by the client, so trusting it would let anyone sign up as admin.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -131,10 +144,7 @@ begin
     new.id,
     coalesce(new.raw_user_meta_data ->> 'name', ''),
     coalesce(new.email, ''),
-    case when coalesce(new.raw_user_meta_data ->> 'role', 'patient') in ('patient','admin','staff')
-      then coalesce(new.raw_user_meta_data ->> 'role', 'patient')
-      else 'patient'
-    end
+    'patient'
   )
   on conflict (id) do update set email = excluded.email;
   return new;
@@ -155,12 +165,22 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
--- Only staff may change a profile role (blocks self-escalation to admin).
+-- Only staff may change a profile role (blocks self-escalation to admin) or
+-- email (profiles.email mirrors the login email; editing it here would not
+-- change how the user signs in). With no signed-in user (SQL Editor, server,
+-- scheduled jobs) changes are allowed; that is how the first admin is made.
+-- Anonymous web requests cannot reach this: RLS gives them no update policy.
 create or replace function public.prevent_role_change()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if new.role is distinct from old.role and not public.is_staff() then
+  if auth.uid() is null or public.is_staff() then
+    return new;
+  end if;
+  if new.role is distinct from old.role then
     raise exception 'Only clinic staff can change a role.' using errcode = '42501';
+  end if;
+  if new.email is distinct from old.email then
+    raise exception 'Your email cannot be changed here.' using errcode = '42501';
   end if;
   return new;
 end;
@@ -192,24 +212,131 @@ drop trigger if exists doctors_prevent_delete_with_upcoming on public.doctors;
 create trigger doctors_prevent_delete_with_upcoming before delete on public.doctors
 for each row execute function public.prevent_doctor_delete_with_upcoming();
 
--- APPROVED -> COMPLETED once the appointment date has passed.
+-- Patient bookings: the slot must exist, start at least 2 hours from now, and
+-- belong to the doctor being booked. (Keep in sync with MIN_BOOKING_NOTICE_MS
+-- in src/lib/booking.js.) Errcode 22023 so the UI does not mistake it for a
+-- "slot taken" conflict.
+create or replace function public.validate_appointment_insert()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  slot record;
+begin
+  -- Staff, and server-side contexts with no signed-in user (SQL Editor,
+  -- seeding), are not limited. Anonymous web requests cannot insert (RLS).
+  if auth.uid() is null or public.is_staff() then
+    return new;
+  end if;
+
+  select doctor_id, starts_at into slot
+  from public.availability_slots where id = new.slot_id;
+
+  if not found then
+    raise exception 'That time slot no longer exists.' using errcode = '22023';
+  end if;
+  if slot.doctor_id is distinct from new.doctor_id then
+    raise exception 'That time slot belongs to a different doctor.' using errcode = '22023';
+  end if;
+  if slot.starts_at < now() + interval '2 hours' then
+    raise exception 'Appointments must be booked at least 2 hours in advance.' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists appointments_validate_insert on public.appointments;
+create trigger appointments_validate_insert before insert on public.appointments
+for each row execute function public.validate_appointment_insert();
+
+-- Patients may only change the status of their own appointment (the RLS
+-- policy below limits it to -> CANCELLED). Without this, the same request
+-- could also rewrite reason, slot, doctor, etc. Scheduled jobs run without a
+-- signed-in user (auth.uid() is null) and are not affected.
+create or replace function public.restrict_patient_appointment_update()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.is_staff() then
+    return new;
+  end if;
+  if new.user_id is distinct from old.user_id
+    or new.doctor_id is distinct from old.doctor_id
+    or new.slot_id is distinct from old.slot_id
+    or new.reason is distinct from old.reason
+    or new.rejection_reason is distinct from old.rejection_reason
+    or new.created_at is distinct from old.created_at then
+    raise exception 'You can only cancel this appointment.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists appointments_restrict_patient_update on public.appointments;
+create trigger appointments_restrict_patient_update before update on public.appointments
+for each row execute function public.restrict_patient_appointment_update();
+
+-- Which of a doctor's slots are held by an active booking. Patients cannot
+-- read other patients' appointments (RLS), so they need this to see which
+-- slots are taken. Returns slot ids only, no patient data.
+-- Return type changed from an earlier draft; drop so re-runs never conflict.
+drop function if exists public.get_held_slot_ids(bigint);
+create function public.get_held_slot_ids(p_doctor_id bigint)
+returns table (slot_id bigint) language sql stable security definer set search_path = public as $$
+  select a.slot_id
+  from public.appointments a
+  join public.availability_slots s on s.id = a.slot_id
+  where s.doctor_id = p_doctor_id
+    and a.status in ('PENDING', 'APPROVED');
+$$;
+
+revoke execute on function public.get_held_slot_ids(bigint) from public, anon;
+grant execute on function public.get_held_slot_ids(bigint) to authenticated;
+
+-- Status housekeeping:
+--   APPROVED -> COMPLETED once the visit has ended
+--   PENDING  -> EXPIRED   once the visit start passed without a decision
+-- Runs every 15 minutes via pg_cron (below). The UI mirrors these rules in
+-- src/lib/appointmentStatus.js so it is never shown stale in between.
 create or replace function public.mark_completed_appointments()
 returns integer language plpgsql security definer set search_path = public as $$
 declare
-  updated integer;
+  completed integer;
+  expired integer;
 begin
   update public.appointments a
     set status = 'COMPLETED'
     from public.availability_slots s
   where a.slot_id = s.id
     and a.status = 'APPROVED'
+    and s.ends_at < now();
+  get diagnostics completed = row_count;
+
+  update public.appointments a
+    set status = 'EXPIRED'
+    from public.availability_slots s
+  where a.slot_id = s.id
+    and a.status = 'PENDING'
     and s.starts_at < now();
-  get diagnostics updated = row_count;
-  return updated;
+  get diagnostics expired = row_count;
+
+  return completed + expired;
 end;
 $$;
 
-grant execute on function public.mark_completed_appointments() to authenticated;
+-- Only the scheduler runs this now; signed-in users no longer need it.
+revoke execute on function public.mark_completed_appointments() from public, anon, authenticated;
+
+-- Schedule it. pg_cron is available on every Supabase plan; if it cannot be
+-- enabled here, enable it under Database > Extensions and re-run this file.
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule(
+    'clinic-appointment-status',
+    '*/15 * * * *',
+    'select public.mark_completed_appointments()'
+  );
+exception when others then
+  raise warning 'pg_cron job not scheduled (enable pg_cron under Database > Extensions, then re-run): %', sqlerrm;
+end $$;
 
 -- RLS
 alter table public.profiles enable row level security;

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Loader from '../../components/Loader'
 import Button from '../../components/Button'
 import { useDoctorStore } from '../../store/useDoctorStore'
+import { isBookable } from '../../lib/booking'
 
 function DoctorAvatar({ name, avatarUrl }) {
   const initials = name?.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('') || 'DR'
@@ -36,7 +37,7 @@ export default function DoctorProfile() {
     fetchAvailability(id).catch(() => {})
   }, [id, fetchDoctor, fetchAvailability])
 
-  const freeSlots = availability.filter((s) => !s.isBooked)
+  const freeSlots = availability.filter((s) => isBookable(s))
 
   if (loading && !selectedDoctor) {
     return (

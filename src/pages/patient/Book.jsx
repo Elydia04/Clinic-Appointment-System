@@ -7,6 +7,7 @@ import Loader from '../../components/Loader'
 import { toast } from '../../store/useToastStore'
 import { useDoctorStore } from '../../store/useDoctorStore'
 import { useAppointmentStore } from '../../store/useAppointmentStore'
+import { isBookable } from '../../lib/booking'
 
 // Tags per specialty — patient picks one or more, then adds extra detail
 const SPECIALTY_TAGS = {
@@ -47,8 +48,9 @@ export default function Book() {
     fetchAvailability(doctorId).catch(() => {})
   }, [doctorId, fetchDoctor, fetchAvailability])
 
-  const freeSlots = availability.filter((s) => !s.isBooked)
-  const selectedSlot = availability.find((s) => s.id === selectedSlotId || Number(s.id) === Number(selectedSlotId))
+  // Only future slots with enough notice; the database enforces the same rule.
+  const freeSlots = availability.filter((s) => isBookable(s))
+  const selectedSlot = freeSlots.find((s) => s.id === selectedSlotId || Number(s.id) === Number(selectedSlotId))
   const tags = SPECIALTY_TAGS[selectedDoctor?.specialty] || DEFAULT_TAGS
 
   const toggleTag = (tag) => {
@@ -68,7 +70,7 @@ export default function Book() {
 
   const validate = () => {
     const next = {}
-    if (!selectedSlotId) next.slot = 'Please select a time slot.'
+    if (!selectedSlotId || !selectedSlot) next.slot = 'Please select a time slot.'
     if (selectedTags.length === 0 && !details.trim()) next.reason = 'Please select at least one reason or add details.'
     return next
   }

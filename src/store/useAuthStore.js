@@ -1,22 +1,19 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import { supabase, getSession, isSupabaseConfigured } from '../lib/supabase'
 
-function mapUser(u) {
-  if (!u) return null
-  return {
-    id: u.id,
-    email: u.email,
-    name: u.user_metadata?.name || u.email?.split('@')[0] || 'User',
-    role: u.user_metadata?.role || 'patient',
-  }
-}
+// Supabase persists and refreshes the session itself; this store only mirrors
+// it for React. Nothing here is written to localStorage.
 
-// The profiles row is the source of truth for name and role; auth metadata is
-// only a fallback. This keeps the signed-in user from reverting on reload.
+// The profiles row is the source of truth for name and role. Auth metadata is
+// editable by the user, so it is never trusted for the role.
 async function buildUser(authUser) {
-  const base = mapUser(authUser)
-  if (!base) return null
+  if (!authUser) return null
+  const base = {
+    id: authUser.id,
+    email: authUser.email,
+    name: authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'User',
+    role: 'patient',
+  }
 
   try {
     const { data, error } = await supabase
@@ -36,16 +33,28 @@ async function buildUser(authUser) {
   }
 }
 
-async function applySession(session) {
-  const authUser = session?.user
+// Only the newest applySession call may write: a slow profile lookup for an
+// older session (e.g. sign-in immediately followed by sign-out on Register)
+// must not overwrite a newer one.
+let sessionSeq = 0
+
+// Sync the store with a Supabase session. Returns the resulting user.
+export async function applySession(session) {
+  const seq = ++sessionSeq
+  const authUser = session?.user ?? null
   const user = await buildUser(authUser)
+  if (seq !== sessionSeq) return useAuthStore.getState().user
   useAuthStore.setState({
     user,
     token: authUser ? session.access_token ?? null : null,
   })
+  return user
 }
 
 async function initAuth() {
+  // Older versions persisted the token/role here; clear the stale copy.
+  try { localStorage.removeItem('auth-storage') } catch { /* storage unavailable */ }
+
   if (!isSupabaseConfigured()) {
     useAuthStore.setState({ hasHydrated: true })
     return
@@ -55,30 +64,24 @@ async function initAuth() {
     const { session } = await getSession()
     await applySession(session)
     supabase.auth.onAuthStateChange((_event, nextSession) => {
-      applySession(nextSession)
+      // Defer: calling Supabase from inside this callback can deadlock the
+      // auth client (documented supabase-js caveat).
+      setTimeout(() => { applySession(nextSession) }, 0)
     })
   } catch {
-    // Keep any persisted session if the network is unavailable.
+    // Network or storage failure: fall through as signed out.
   } finally {
     useAuthStore.setState({ hasHydrated: true })
   }
 }
 
-export const useAuthStore = create(
-  persist(
-    (set) => ({
-      user: null,
-      token: null,
-      hasHydrated: false,
+export const useAuthStore = create((set) => ({
+  user: null,
+  token: null,
+  hasHydrated: false,
 
-      login: ({ user, token }) => set({ user, token }),
-      logout: () => set({ user: null, token: null }),
-    }),
-    {
-      name: 'auth-storage',
-      partialize: (state) => ({ user: state.user, token: state.token }),
-    },
-  ),
-)
+  setUser: (user) => set({ user }),
+  logout: () => set({ user: null, token: null }),
+}))
 
 initAuth()

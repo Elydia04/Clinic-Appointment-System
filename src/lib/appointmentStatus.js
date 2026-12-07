@@ -1,11 +1,18 @@
-// APPROVED appointments whose start time has passed are COMPLETED.
-// The database persists this via mark_completed_appointments(); this helper
-// keeps the UI in sync even before the next refresh.
+// The database moves statuses on a 15-minute schedule
+// (mark_completed_appointments in supabase/schema.sql):
+//   APPROVED -> COMPLETED once the visit has ended
+//   PENDING  -> EXPIRED   once the visit start passed without a decision
+// This helper applies the same rules so the UI is never stale in between.
 export function displayStatus(appointment, now = new Date()) {
   const status = appointment?.status
   const startsAt = appointment?.startsAt
-  if (status === 'APPROVED' && startsAt && new Date(startsAt) < now) {
+  const endsAt = appointment?.endsAt ?? startsAt
+
+  if (status === 'APPROVED' && endsAt && new Date(endsAt) < now) {
     return 'COMPLETED'
+  }
+  if (status === 'PENDING' && startsAt && new Date(startsAt) < now) {
+    return 'EXPIRED'
   }
   return status
 }

@@ -29,6 +29,13 @@ export function normalizeDbError(error) {
     friendly = SLOT_OVERLAP
   } else if (code === '23514' && /rejection_reason/i.test(message)) {
     friendly = REJECTION_REASON_REQUIRED
+  } else if (code === '23503' && /availability_slots/i.test(message)) {
+    // A slot referenced by past appointments (on delete restrict).
+    status = 409
+    friendly = 'This slot has appointment history and cannot be deleted.'
+  } else if (code === '22023') {
+    // Booking rule from validate_appointment_insert(): message is user-facing.
+    friendly = message || 'That time slot cannot be booked.'
   } else if (code === '42501') {
     status = 403
     friendly = message || 'You do not have permission to do that.'

@@ -1,9 +1,6 @@
 import { create } from 'zustand'
-import api from '../api/client'
-import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
 import { normalizeDbError } from '../lib/dbErrors'
-
-const useSupabase = isSupabaseConfigured()
 
 // Map Supabase snake_case to camelCase used throughout the app
 function mapDoctor(d) {
@@ -60,15 +57,10 @@ export const useDoctorStore = create((set, get) => ({
   fetchDoctors: async () => {
     set({ loading: true, error: null })
     try {
-      if (useSupabase) {
-        const { data, error } = await supabase.from('doctors').select('*').order('name')
-        if (error) throw error
-        set({ doctors: data.map(mapDoctor), loading: false })
-        return data.map(mapDoctor)
-      }
-      const { data } = await api.get('/doctors')
-      set({ doctors: Array.isArray(data) ? data : [], loading: false })
-      return data
+      const { data, error } = await supabase.from('doctors').select('*').order('name')
+      if (error) throw error
+      set({ doctors: data.map(mapDoctor), loading: false })
+      return data.map(mapDoctor)
     } catch (error) {
       const message = error.message || 'Failed to load doctors.'
       set({ error: message, loading: false })
@@ -79,16 +71,11 @@ export const useDoctorStore = create((set, get) => ({
   fetchDoctor: async (id) => {
     set({ loading: true, error: null })
     try {
-      if (useSupabase) {
-        const { data, error } = await supabase.from('doctors').select('*').eq('id', id).single()
-        if (error) throw error
-        const mapped = mapDoctor(data)
-        set({ selectedDoctor: mapped, loading: false })
-        return mapped
-      }
-      const { data } = await api.get(`/doctors/${id}`)
-      set({ selectedDoctor: data, loading: false })
-      return data
+      const { data, error } = await supabase.from('doctors').select('*').eq('id', id).single()
+      if (error) throw error
+      const mapped = mapDoctor(data)
+      set({ selectedDoctor: mapped, loading: false })
+      return mapped
     } catch (error) {
       const message = error.message || 'Failed to load doctor.'
       set({ error: message, loading: false })
@@ -99,34 +86,24 @@ export const useDoctorStore = create((set, get) => ({
   fetchAvailability: async (doctorId) => {
     set({ loading: true, availabilityError: null })
     try {
-      if (useSupabase) {
-        // Get slots for this doctor
-        const { data: slots, error: slotsErr } = await supabase
-          .from('availability_slots')
-          .select('*')
-          .eq('doctor_id', doctorId)
-          .order('starts_at')
-        if (slotsErr) throw slotsErr
+      // Get slots for this doctor
+      const { data: slots, error: slotsErr } = await supabase
+        .from('availability_slots')
+        .select('*')
+        .eq('doctor_id', doctorId)
+        .order('starts_at')
+      if (slotsErr) throw slotsErr
 
-        // Check which slots are held (PENDING or APPROVED appointment)
-        const slotIds = slots.map((s) => s.id)
-        let heldIds = new Set()
-        if (slotIds.length > 0) {
-          const { data: appts } = await supabase
-            .from('appointments')
-            .select('slot_id')
-            .in('slot_id', slotIds)
-            .in('status', ['PENDING', 'APPROVED'])
-          if (appts) heldIds = new Set(appts.map((a) => a.slot_id))
-        }
+      // Which slots are held by an active (PENDING/APPROVED) booking. This goes
+      // through a database function because patients cannot read other
+      // patients' appointments directly (RLS).
+      const { data: held, error: heldErr } = await supabase.rpc('get_held_slot_ids', { p_doctor_id: Number(doctorId) })
+      if (heldErr) throw heldErr
+      const heldIds = new Set((held ?? []).map((row) => Number(row.slot_id)))
 
-        const mapped = slots.map((s) => ({ ...mapSlot(s), isBooked: heldIds.has(s.id) }))
-        set({ availability: mapped, loading: false })
-        return mapped
-      }
-      const { data } = await api.get(`/doctors/${doctorId}/availability`)
-      set({ availability: Array.isArray(data) ? data : [], loading: false })
-      return data
+      const mapped = slots.map((s) => ({ ...mapSlot(s), isBooked: heldIds.has(Number(s.id)) }))
+      set({ availability: mapped, loading: false })
+      return mapped
     } catch (error) {
       const message = error.message || 'Failed to load availability.'
       set({ availabilityError: message, loading: false })
@@ -135,69 +112,38 @@ export const useDoctorStore = create((set, get) => ({
   },
 
   createDoctor: async (payload) => {
-    if (useSupabase) {
-      const { data, error } = await supabase
-        .from('doctors')
-        .insert({ name: payload.name, specialty: payload.specialty, bio: payload.bio || '', avatar_url: payload.avatarUrl || '' })
-        .select()
-        .single()
-      if (error) throw error
-      const mapped = mapDoctor(data)
-      set((s) => ({ doctors: [...s.doctors, mapped] }))
-      return mapped
-    }
-    const { data } = await api.post('/doctors', payload)
-    set((s) => ({ doctors: [...s.doctors, data] }))
-    return data
+    const { data, error } = await supabase
+      .from('doctors')
+      .insert({ name: payload.name, specialty: payload.specialty, bio: payload.bio || '', avatar_url: payload.avatarUrl || '' })
+      .select()
+      .single()
+    if (error) throw normalizeDbError(error)
+    const mapped = mapDoctor(data)
+    set((s) => ({ doctors: [...s.doctors, mapped] }))
+    return mapped
   },
 
   updateDoctor: async (id, payload) => {
-    if (useSupabase) {
-      const { data, error } = await supabase
-        .from('doctors')
-        .update({ name: payload.name, specialty: payload.specialty, bio: payload.bio || '', avatar_url: payload.avatarUrl || '' })
-        .eq('id', id)
-        .select()
-        .single()
-      if (error) throw error
-      const mapped = mapDoctor(data)
-      set((s) => ({
-        doctors: s.doctors.map((d) => (Number(d.id) === Number(id) ? mapped : d)),
-        selectedDoctor: Number(s.selectedDoctor?.id) === Number(id) ? mapped : s.selectedDoctor,
-      }))
-      return mapped
-    }
-    const { data } = await api.put(`/doctors/${id}`, payload)
+    const { data, error } = await supabase
+      .from('doctors')
+      .update({ name: payload.name, specialty: payload.specialty, bio: payload.bio || '', avatar_url: payload.avatarUrl || '' })
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) throw normalizeDbError(error)
+    const mapped = mapDoctor(data)
     set((s) => ({
-      doctors: s.doctors.map((d) => (Number(d.id) === Number(id) ? data : d)),
-      selectedDoctor: Number(s.selectedDoctor?.id) === Number(id) ? data : s.selectedDoctor,
+      doctors: s.doctors.map((d) => (Number(d.id) === Number(id) ? mapped : d)),
+      selectedDoctor: Number(s.selectedDoctor?.id) === Number(id) ? mapped : s.selectedDoctor,
     }))
-    return data
+    return mapped
   },
 
   deleteDoctor: async (id) => {
-    if (useSupabase) {
-      // Check for upcoming PENDING/APPROVED appointments
-      const { data: appts } = await supabase
-        .from('appointments')
-        .select('id')
-        .eq('doctor_id', id)
-        .in('status', ['PENDING', 'APPROVED'])
-        .limit(1)
-      if (appts && appts.length > 0) {
-        const err = new Error('Cannot delete a doctor with upcoming pending or approved appointments.')
-        err.response = { status: 409, data: { message: err.message } }
-        throw err
-      }
-      const { error } = await supabase.from('doctors').delete().eq('id', id)
-      if (error) throw normalizeDbError(error)
-      set((s) => ({
-        doctors: s.doctors.filter((d) => Number(d.id) !== Number(id)),
-        selectedDoctor: Number(s.selectedDoctor?.id) === Number(id) ? null : s.selectedDoctor,
-      }))
-      return
-    }
-    await api.delete(`/doctors/${id}`)
+    // The database blocks this if the doctor has upcoming pending/approved
+    // visits (prevent_doctor_delete_with_upcoming); normalizeDbError surfaces it.
+    const { error } = await supabase.from('doctors').delete().eq('id', id)
+    if (error) throw normalizeDbError(error)
     set((s) => ({
       doctors: s.doctors.filter((d) => Number(d.id) !== Number(id)),
       selectedDoctor: Number(s.selectedDoctor?.id) === Number(id) ? null : s.selectedDoctor,
@@ -205,54 +151,40 @@ export const useDoctorStore = create((set, get) => ({
   },
 
   createSlot: async (doctorId, payload) => {
-    if (useSupabase) {
-      if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt)) {
-        throw overlapError()
-      }
-      const { data, error } = await supabase
-        .from('availability_slots')
-        .insert({ doctor_id: doctorId, starts_at: payload.startsAt, ends_at: payload.endsAt })
-        .select()
-        .single()
-      if (error) throw normalizeDbError(error)
-      const mapped = { ...mapSlot(data), isBooked: false }
-      set((s) => ({ availability: [...s.availability, mapped].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)) }))
-      return mapped
+    if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt)) {
+      throw overlapError()
     }
-    const { data } = await api.post(`/doctors/${doctorId}/availability`, payload)
-    set((s) => ({ availability: [...s.availability, data].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)) }))
-    return data
+    const { data, error } = await supabase
+      .from('availability_slots')
+      .insert({ doctor_id: doctorId, starts_at: payload.startsAt, ends_at: payload.endsAt })
+      .select()
+      .single()
+    if (error) throw normalizeDbError(error)
+    const mapped = { ...mapSlot(data), isBooked: false }
+    set((s) => ({ availability: [...s.availability, mapped].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)) }))
+    return mapped
   },
 
   updateSlot: async (doctorId, slotId, payload) => {
-    if (useSupabase) {
-      if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt, slotId)) {
-        throw overlapError()
-      }
-      const { data, error } = await supabase
-        .from('availability_slots')
-        .update({ starts_at: payload.startsAt, ends_at: payload.endsAt })
-        .eq('id', slotId)
-        .select()
-        .single()
-      if (error) throw normalizeDbError(error)
-      const mapped = mapSlot(data)
-      set((s) => ({ availability: s.availability.map((slot) => (Number(slot.id) === Number(slotId) ? { ...mapped, isBooked: slot.isBooked } : slot)) }))
-      return mapped
+    if (findOverlap(get().availability, doctorId, payload.startsAt, payload.endsAt, slotId)) {
+      throw overlapError()
     }
-    const { data } = await api.put(`/doctors/${doctorId}/availability/${slotId}`, payload)
-    set((s) => ({ availability: s.availability.map((slot) => (Number(slot.id) === Number(slotId) ? data : slot)) }))
-    return data
+    const { data, error } = await supabase
+      .from('availability_slots')
+      .update({ starts_at: payload.startsAt, ends_at: payload.endsAt })
+      .eq('id', slotId)
+      .select()
+      .single()
+    if (error) throw normalizeDbError(error)
+    const mapped = mapSlot(data)
+    set((s) => ({ availability: s.availability.map((slot) => (Number(slot.id) === Number(slotId) ? { ...mapped, isBooked: slot.isBooked } : slot)) }))
+    return mapped
   },
 
   deleteSlot: async (doctorId, slotId) => {
-    if (useSupabase) {
-      const { error } = await supabase.from('availability_slots').delete().eq('id', slotId)
-      if (error) throw normalizeDbError(error)
-      set((s) => ({ availability: s.availability.filter((slot) => Number(slot.id) !== Number(slotId)) }))
-      return
-    }
-    await api.delete(`/doctors/${doctorId}/availability/${slotId}`)
+    const { error } = await supabase.from('availability_slots').delete().eq('id', slotId)
+    if (error) throw normalizeDbError(error)
     set((s) => ({ availability: s.availability.filter((slot) => Number(slot.id) !== Number(slotId)) }))
+    return
   },
 }))

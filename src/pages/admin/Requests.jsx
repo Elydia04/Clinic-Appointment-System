@@ -63,7 +63,7 @@ export default function Requests() {
   const allAppts = adminAppointments.length > 0 ? adminAppointments : pendingRequests
   const displayed = filter === 'ALL' ? allAppts : allAppts.filter((a) => displayStatus(a) === filter)
 
-  const tabs = ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED', 'CANCELLED', 'ALL']
+  const tabs = ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'ALL']
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -139,7 +139,7 @@ export default function Requests() {
                   )}
                 </div>
 
-                {appt.status === 'PENDING' && (
+                {displayStatus(appt) === 'PENDING' && (
                   <div className="flex shrink-0 gap-2">
                     <Button
                       variant="secondary"

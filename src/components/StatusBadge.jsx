@@ -4,6 +4,7 @@ const styles = {
   REJECTED: 'bg-red-50 text-red-700 ring-red-200',
   CANCELLED: 'bg-slate-100 text-slate-600 ring-slate-200',
   COMPLETED: 'bg-sky-50 text-sky-700 ring-sky-200',
+  EXPIRED: 'bg-orange-50 text-orange-700 ring-orange-200',
 }
 
 const statusLabels = {
@@ -12,6 +13,7 @@ const statusLabels = {
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
+  EXPIRED: 'Expired (not reviewed in time)',
 }
 
 export default function StatusBadge({ status, size = 'default', className = '' }) {

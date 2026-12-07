@@ -20,8 +20,8 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function DayCell({ date, isCurrentMonth, isSelected, today, appointments, onSelect }) {
   const hasAppointments = appointments.length > 0
-  const pendingCount = appointments.filter((a) => a.status === 'PENDING').length
-  const approvedCount = appointments.filter((a) => a.status === 'APPROVED').length
+  const pendingCount = appointments.filter((a) => displayStatus(a) === 'PENDING').length
+  const approvedCount = appointments.filter((a) => displayStatus(a) === 'APPROVED').length
   const otherCount = appointments.length - pendingCount - approvedCount
 
   return (

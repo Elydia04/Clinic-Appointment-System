@@ -37,7 +37,7 @@ export default function Register() {
 
     setLoading(true)
     try {
-      const { error } = await signUp({ email: form.email, password: form.password, name: form.name, role: 'patient' })
+      const { error } = await signUp({ email: form.email, password: form.password, name: form.name })
       if (error) throw error
       await signOut()
       toast.success('Account created! Please sign in.')

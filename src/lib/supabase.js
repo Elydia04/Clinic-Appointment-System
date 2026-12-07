@@ -16,9 +16,10 @@ export async function getSession() {
   return { user: data.session?.user ?? null, session: data.session ?? null }
 }
 
-export async function signUp({ email, password, name, role = 'patient' }) {
+// Every signup is a patient; the database ignores any client-sent role.
+export async function signUp({ email, password, name }) {
   if (!supabase) throw new Error('Supabase not configured')
-  return supabase.auth.signUp({ email, password, options: { data: { name, role } } })
+  return supabase.auth.signUp({ email, password, options: { data: { name } } })
 }
 
 export async function signIn({ email, password }) {
